@@ -71,6 +71,10 @@ liquid-glass-web/
 
 直接用浏览器打开 `dist/liquid-glass-demo.html`，或通过本地静态服务访问 `examples/preview.html`。
 
-## 版权
+## 开源许可
 
-私有闭源项目，版权归杭州栖界科技有限公司 / 孙士杰（`static_ssj@outlook.com`）所有，保留一切权利。详见 [LICENSE](./LICENSE)。
+本项目采用非商业署名开源许可协议（详见 [LICENSE](./LICENSE)）：
+
+- 仅限非商业用途免费使用、修改与分发（禁止未经授权的商业使用）。
+- 使用或分发本项目时必须保留原作者署名：**孙士杰（CoderSSJ）**，并保留原始许可声明。
+- 商业授权联系：`static_ssj@outlook.com`。
