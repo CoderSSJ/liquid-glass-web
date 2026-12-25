@@ -1,0 +1,4062 @@
+<!--
+  @Author: 孙士杰 <static_ssj@outlook.com>
+  @Date: 2026-12-21 16:07:42 +08:00
+  @Description: 苹果液态玻璃（Liquid Glass Web）离线单文件交互演示包（零依赖、含「高透的李逵」预设、双击即看）
+  Copyright (c) 2026 杭州栖界科技有限公司. All rights reserved.
+-->
+<!DOCTYPE html>
+<html lang="zh-CN" data-glass-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liquid Glass Web v2.0 — 跨浏览器液态玻璃光学预览台</title>
+  <style>
+:root,
+[data-glass-theme="dark"],
+[data-glass-tone="dark"] {
+  /* 光学基础参数 */
+  --lg-blur: 10px;
+  --lg-saturate: 1.82;
+  --lg-brightness: 1.06;
+
+  /* Clear 透明玻璃表面底色（CSS 降级层使用） */
+  --lg-bg: rgba(255, 255, 255, 0.08);
+  --lg-bg-hover: rgba(255, 255, 255, 0.13);
+  --lg-bg-active: rgba(255, 255, 255, 0.18);
+
+  /* Tinted 着色玻璃表面底色（纯色空背景防发灰） */
+  --lg-tinted-bg: rgba(24, 30, 44, 0.62);
+
+  /* 菲涅尔非均匀光学描边（迎光强、背光次强、侧面柔和） */
+  --lg-rim-top: rgba(255, 255, 255, 0.56);
+  --lg-rim-mid: rgba(255, 255, 255, 0.10);
+  --lg-rim-bottom: rgba(255, 255, 255, 0.28);
+
+  /* 内外层次阴影 */
+  --lg-shadow-outer:
+    0 18px 44px -12px rgba(0, 0, 0, 0.45),
+    0 4px 14px -4px rgba(0, 0, 0, 0.28),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  --lg-shadow-inset:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 24px 0 rgba(255, 255, 255, 0.05);
+
+  /* 动态鼠标镜面高光 */
+  --lg-sheen-color: rgba(255, 255, 255, 0.22);
+  --lg-top-glow: rgba(255, 255, 255, 0.16);
+
+  /* 玻璃内部文本对比度护栏 */
+  --lg-text: rgba(255, 255, 255, 0.96);
+  --lg-text-muted: rgba(255, 255, 255, 0.72);
+  --lg-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+
+  /* 弹性动效曲线与节奏 */
+  --lg-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+  --lg-ease: cubic-bezier(0.25, 0.9, 0.3, 1);
+  --lg-tempo-ms: 360ms;
+  --lg-radius: 24px;
+}
+
+[data-glass-theme="light"],
+[data-glass-tone="light"] {
+  --lg-blur: 10px;
+  --lg-saturate: 1.75;
+  --lg-brightness: 1.04;
+
+  --lg-bg: rgba(255, 255, 255, 0.36);
+  --lg-bg-hover: rgba(255, 255, 255, 0.48);
+  --lg-bg-active: rgba(255, 255, 255, 0.62);
+  --lg-tinted-bg: rgba(242, 246, 252, 0.76);
+
+  --lg-rim-top: rgba(255, 255, 255, 0.92);
+  --lg-rim-mid: rgba(255, 255, 255, 0.32);
+  --lg-rim-bottom: rgba(255, 255, 255, 0.68);
+
+  --lg-shadow-outer:
+    0 16px 40px -12px rgba(15, 23, 42, 0.18),
+    0 4px 12px -3px rgba(15, 23, 42, 0.08),
+    0 0 0 0.75px rgba(15, 23, 42, 0.07);
+  --lg-shadow-inset:
+    inset 0 1.5px 0 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 22px 0 rgba(255, 255, 255, 0.22);
+
+  --lg-sheen-color: rgba(255, 255, 255, 0.55);
+  --lg-top-glow: rgba(255, 255, 255, 0.42);
+
+  --lg-text: rgba(15, 23, 42, 0.92);
+  --lg-text-muted: rgba(15, 23, 42, 0.64);
+  --lg-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+[data-glass-tempo="quick"] {
+  --lg-tempo-ms: 230ms;
+}
+
+/* ==========================================================================
+   核心液态玻璃表面 (.lg-surface)
+   ========================================================================== */
+
+.lg-surface {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--lg-radius);
+  color: var(--lg-text);
+  text-shadow: var(--lg-text-shadow);
+  background:
+    linear-gradient(
+      180deg,
+      var(--lg-top-glow) 0%,
+      rgba(255, 255, 255, 0) 38%
+    ),
+    var(--lg-bg);
+  box-shadow: var(--lg-shadow-outer), var(--lg-shadow-inset);
+
+  /* 未启用 WebGL2 DOM 引擎前，自动以 CSS / SVG 降级展现，绝不白屏或闪烁 */
+  -webkit-backdrop-filter: var(
+    --lg-filter,
+    blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness))
+  );
+  backdrop-filter: var(
+    --lg-filter,
+    blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness))
+  );
+
+  transition:
+    background-color 0.22s var(--lg-ease),
+    box-shadow 0.26s var(--lg-ease),
+    color 0.2s var(--lg-ease);
+  will-change: transform;
+}
+
+/* 菲涅尔非均匀边缘高光描边（CSS 降级与 SVG 模式使用） */
+.lg-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    145deg,
+    var(--lg-rim-top) 0%,
+    var(--lg-rim-mid) 36%,
+    var(--lg-rim-mid) 68%,
+    var(--lg-rim-bottom) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+/* 指针追踪动态镜面高光 + 按压内散射光晕层 */
+.lg-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  opacity: max(var(--lg-hover, 0), var(--lg-glow, 0));
+  background:
+    radial-gradient(
+      180px circle at var(--lg-press-x, 50%) var(--lg-press-y, 50%),
+      rgba(255, 255, 255, calc(var(--lg-glow, 0) * 0.34)),
+      transparent 70%
+    ),
+    radial-gradient(
+      260px circle at var(--lg-mx, 50%) var(--lg-my, 0%),
+      var(--lg-sheen-color),
+      transparent 65%
+    );
+  transition: opacity 0.24s var(--lg-ease);
+}
+
+.lg-surface > *:not(.lg-host-canvas) {
+  position: relative;
+  z-index: 3;
+}
+
+/* ==========================================================================
+   WebGL2 单上下文引擎就绪态：交出光学层给 .lg-host-canvas，避免双重模糊与阴影叠脏
+   ========================================================================== */
+
+.lg-surface[data-lg-ready="true"] {
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.lg-surface[data-lg-ready="true"]::before,
+.lg-surface[data-lg-ready="true"]::after {
+  display: none;
+}
+
+/* ==========================================================================
+   光学档位与双材质预设（Clear / Regular / Frosted / Droplet / Tinted）
+   ========================================================================== */
+
+.lg-clear {
+  --lg-blur: 6px;
+  --lg-saturate: 1.9;
+  --lg-bg: rgba(255, 255, 255, 0.06);
+}
+
+[data-glass-theme="light"] .lg-clear,
+[data-glass-tone="light"].lg-clear {
+  --lg-bg: rgba(255, 255, 255, 0.28);
+}
+
+.lg-regular {
+  --lg-blur: 10px;
+  --lg-saturate: 1.78;
+}
+
+.lg-frosted {
+  --lg-blur: 16px;
+  --lg-saturate: 1.55;
+  --lg-bg: rgba(16, 20, 28, 0.46);
+}
+
+[data-glass-theme="light"] .lg-frosted,
+[data-glass-tone="light"].lg-frosted {
+  --lg-bg: rgba(255, 255, 255, 0.66);
+}
+
+.lg-droplet {
+  --lg-blur: 3px;
+  --lg-saturate: 2.0;
+  --lg-bg: rgba(255, 255, 255, 0.05);
+}
+
+[data-glass-theme="light"] .lg-droplet,
+[data-glass-tone="light"].lg-droplet {
+  --lg-bg: rgba(255, 255, 255, 0.22);
+}
+
+.lg-tinted {
+  --lg-blur: 12px;
+  --lg-bg: var(--lg-tinted-bg);
+}
+
+/* 专属定制模式：高透的李逵（0 模糊完全高透、12px 极窄锐倒角、38 强折射、6.0 强色散、2.20 高饱和） */
+.lg-likui {
+  --lg-blur: 0px;
+  --lg-saturate: 2.2;
+  --lg-brightness: 1.06;
+  --lg-bg: rgba(255, 255, 255, 0.04);
+}
+
+[data-glass-theme="light"] .lg-likui,
+[data-glass-tone="light"].lg-likui {
+  --lg-bg: rgba(255, 255, 255, 0.16);
+}
+
+/* ==========================================================================
+   苹果风格液态组件形态
+   ========================================================================== */
+
+.lg-pill {
+  --lg-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.lg-card {
+  --lg-radius: 28px;
+  padding: 24px;
+}
+
+.lg-dock {
+  --lg-radius: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.lg-btn {
+  --lg-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 20px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lg-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lg-icon-btn {
+  --lg-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+/* 纯 CSS 模式下保留弹性 hover（WebGL2 + LiquidPhysics 模式下由弹簧接管） */
+.lg-btn:not([data-lg-pull]):hover {
+  transform: translateY(-1px) scale(1.015);
+}
+
+.lg-btn:not([data-lg-pull]):active {
+  transform: scale(0.97);
+}
+
+.lg-icon-btn:not([data-lg-pull]):hover {
+  transform: translateY(-2px) scale(1.07);
+}
+
+/* 分段控制器（内部选中态不用第二层折射，防止玻璃套玻璃） */
+.lg-segmented {
+  --lg-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+}
+
+.lg-segmented-item {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--lg-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition:
+    color 0.2s var(--lg-ease),
+    background-color var(--lg-tempo-ms) var(--lg-ease),
+    transform var(--lg-tempo-ms) var(--lg-spring);
+}
+
+.lg-segmented-item:hover {
+  color: var(--lg-text);
+}
+
+.lg-segmented-item[aria-pressed="true"],
+.lg-segmented-item.is-active {
+  color: var(--lg-text);
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+[data-glass-theme="light"] .lg-segmented-item[aria-pressed="true"],
+[data-glass-theme="light"] .lg-segmented-item.is-active,
+[data-glass-tone="light"] .lg-segmented-item[aria-pressed="true"],
+[data-glass-tone="light"] .lg-segmented-item.is-active {
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+/* ==========================================================================
+   无障碍与系统级降级
+   ========================================================================== */
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-surface {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(28, 32, 40, 0.92) !important;
+  }
+  .lg-surface .lg-host-canvas {
+    display: none !important;
+  }
+  [data-glass-theme="light"] .lg-surface,
+  [data-glass-tone="light"].lg-surface {
+    background: rgba(248, 250, 252, 0.94) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-surface,
+  .lg-surface::after,
+  .lg-btn,
+  .lg-icon-btn,
+  .lg-segmented-item {
+    transition: none !important;
+  }
+}
+
+  </style>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      color: var(--lg-text);
+      overflow-x: hidden;
+    }
+
+    /* 背景光场层：支持 4 种场景实时切换并被 WebGL2 DOM 光栅化器完整捕获 */
+    .scene-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      transition: background 0.45s ease;
+      background:
+        radial-gradient(62% 58% at 18% 22%, rgba(28, 134, 255, 0.72), transparent 64%),
+        radial-gradient(54% 52% at 84% 26%, rgba(18, 206, 174, 0.62), transparent 62%),
+        radial-gradient(60% 60% at 62% 84%, rgba(238, 72, 132, 0.58), transparent 64%),
+        radial-gradient(42% 40% at 24% 82%, rgba(92, 118, 255, 0.52), transparent 60%),
+        linear-gradient(160deg, #070b14 0%, #0d1628 52%, #090e1a 100%);
+    }
+
+    .scene-bg[data-bg="sunset"] {
+      background:
+        radial-gradient(56% 52% at 22% 24%, rgba(255, 118, 46, 0.85), transparent 62%),
+        radial-gradient(50% 48% at 80% 30%, rgba(242, 58, 128, 0.74), transparent 62%),
+        radial-gradient(56% 56% at 46% 78%, rgba(255, 198, 78, 0.64), transparent 62%),
+        linear-gradient(160deg, #160c18 0%, #2a111d 54%, #130910 100%);
+    }
+
+    .scene-bg[data-bg="light"] {
+      background:
+        radial-gradient(55% 50% at 18% 18%, rgba(72, 168, 255, 0.58), transparent 60%),
+        radial-gradient(52% 48% at 82% 28%, rgba(255, 136, 108, 0.52), transparent 58%),
+        radial-gradient(56% 52% at 50% 88%, rgba(78, 212, 172, 0.48), transparent 62%),
+        linear-gradient(165deg, #e7f0fb 0%, #f5f1ec 52%, #e6eef7 100%);
+    }
+
+    .scene-bg[data-bg="grid"] {
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+        radial-gradient(46% 46% at 22% 30%, rgba(36, 146, 255, 0.78), transparent 62%),
+        radial-gradient(48% 48% at 78% 68%, rgba(255, 76, 128, 0.76), transparent 62%),
+        linear-gradient(160deg, #0b101b 0%, #131c2e 100%);
+      background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100%, 100% 100%;
+    }
+
+    /* 背景标定大字，滚动时在玻璃倒角边缘清晰发生弯曲折射 */
+    .backdrop-poster {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 110px 6vw;
+      opacity: 0.24;
+      overflow: hidden;
+    }
+
+    .backdrop-poster span {
+      font-size: clamp(64px, 12vw, 168px);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 0.92;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    /* 顶部悬浮胶囊导航栏 */
+    .top-nav-wrap {
+      position: sticky;
+      top: 16px;
+      z-index: 40;
+      display: flex;
+      justify-content: center;
+      padding: 0 20px;
+    }
+
+    .top-nav {
+      width: min(1040px, 100%);
+      justify-content: space-between;
+      padding: 8px 12px 8px 18px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 650;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(145, 210, 255, 0.45));
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.9), 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--lg-text);
+      font-weight: 500;
+    }
+
+    [data-glass-theme="light"] .status-chip {
+      background: rgba(15, 23, 42, 0.08);
+    }
+
+    /* 主布局 */
+    main {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 28px 20px 150px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.82fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 940px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .hero-head {
+      padding: 4px 4px 0;
+    }
+
+    .hero-head h1 {
+      margin: 0 0 10px;
+      font-size: clamp(30px, 4.3vw, 48px);
+      font-weight: 720;
+      letter-spacing: -0.035em;
+      line-height: 1.08;
+    }
+
+    .hero-head p {
+      margin: 0;
+      max-width: 62ch;
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--lg-text-muted);
+    }
+
+    /* 物理手感交互体验栏（无玻璃套玻璃，独立按钮放在真实背景上） */
+    .physics-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 4px 2px;
+    }
+
+    .physics-label {
+      font-size: 12.5px;
+      color: var(--lg-text-muted);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .cohesive-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* WebGL2 液态融合舞台 */
+    .stage-card {
+      padding: 14px;
+    }
+
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 8px 10px;
+      gap: 12px;
+    }
+
+    .stage-header h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 620;
+      letter-spacing: -0.015em;
+    }
+
+    .stage-hint {
+      font-size: 12px;
+      color: var(--lg-text-muted);
+    }
+
+    .webgl-wrap {
+      position: relative;
+      width: 100%;
+      height: 268px;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
+
+    #liquid-stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stage-overlay-label {
+      position: absolute;
+      left: 52%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      text-align: center;
+      user-select: none;
+    }
+
+    .stage-overlay-label strong {
+      display: block;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .stage-overlay-label span {
+      font-size: 12px;
+      opacity: 0.78;
+    }
+
+    /* DOM 折射组件展区 */
+    .dom-showcase {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 640px) {
+      .dom-showcase {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .widget-title {
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 620;
+    }
+
+    .widget-sub {
+      margin: 0 0 16px;
+      font-size: 12.5px;
+      color: var(--lg-text-muted);
+      line-height: 1.48;
+    }
+
+    .metric-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .metric-num {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    [data-glass-theme="light"] .bar-track {
+      background: rgba(15, 23, 42, 0.1);
+    }
+
+    .bar-fill {
+      width: 68%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.92), rgba(140, 214, 255, 0.92));
+    }
+
+    [data-glass-theme="light"] .bar-fill {
+      background: linear-gradient(90deg, #0ea5e9, #2563eb);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* 卡片内部按钮使用高通透微亮胶囊，遵循“不玻璃套玻璃”原则 */
+    .inner-pill-btn {
+      border: none;
+      border-radius: 9999px;
+      padding: 9px 16px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      color: var(--lg-text);
+      background: rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      cursor: pointer;
+      transition: transform 0.28s var(--lg-spring), background-color 0.2s ease;
+    }
+
+    .inner-pill-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+      transform: translateY(-1px) scale(1.02);
+    }
+
+    .inner-pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    [data-glass-theme="light"] .inner-pill-btn {
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .inner-icon-btn {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 右侧实时光学参数控制台 */
+    .controls-card {
+      position: sticky;
+      top: 86px;
+    }
+
+    .control-group {
+      margin-bottom: 14px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      margin-bottom: 6px;
+      color: var(--lg-text);
+    }
+
+    .control-label output {
+      font-variant-numeric: tabular-nums;
+      color: var(--lg-text-muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    [data-glass-theme="light"] input[type="range"] {
+      background: rgba(15, 23, 42, 0.14);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 16px 0;
+    }
+
+    [data-glass-theme="light"] .divider {
+      background: rgba(15, 23, 42, 0.09);
+    }
+
+    /* 底部悬浮液态 Dock */
+    .dock-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 50;
+    }
+
+    .dock-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 14px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      border: none;
+      transition: transform 0.34s var(--lg-spring);
+    }
+
+    .dock-icon:hover {
+      transform: translateY(-6px) scale(1.12);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.26);
+      margin: 0 2px;
+    }
+
+    [data-glass-theme="light"] .dock-sep {
+      background: rgba(15, 23, 42, 0.16);
+    }
+  </style>
+</head>
+<body>
+  <div class="scene-bg" id="scene-bg" data-bg="aurora" data-glass-backdrop></div>
+
+  <div class="backdrop-poster" aria-hidden="true">
+    <span>LIQUID OPTICS 26</span>
+    <span>REFRACTION · SNELL</span>
+    <span>GLASS SURFACE</span>
+  </div>
+
+  <!-- 顶部悬浮胶囊导航（单 WebGL2 离屏上下文驱动，全浏览器真折射） -->
+  <header class="top-nav-wrap">
+    <nav class="lg-surface lg-regular lg-pill top-nav" data-liquid-glass data-lg-jelly="false">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Liquid Glass Web v2.0</span>
+      </div>
+
+      <div class="lg-segmented" role="group" aria-label="背景场景切换" id="bg-switcher">
+        <button class="lg-segmented-item is-active" data-bg-val="aurora" data-theme="dark" data-mode="0">极光</button>
+        <button class="lg-segmented-item" data-bg-val="sunset" data-theme="dark" data-mode="1">暖阳</button>
+        <button class="lg-segmented-item" data-bg-val="light" data-theme="light" data-mode="2">浅色</button>
+        <button class="lg-segmented-item" data-bg-val="grid" data-theme="dark" data-mode="3">光学网格</button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <div class="col">
+      <section class="hero-head">
+        <h1>不止是毛玻璃，<br />是真实光学折射。</h1>
+        <p>
+          支持全平台真实边缘透镜折射、RGB 色散、暖色焦散与果冻物理拉伸；
+          按住拖动下方按钮与水滴，或切换「光学网格」直观体验边缘弯曲效果。
+        </p>
+      </section>
+
+      <!-- 可拖拽保体积拉伸体验区 + Clear/Tinted 双材质对比 -->
+      <section class="physics-bar">
+        <div>
+          <span class="physics-label">按住拖动按钮体验「保体积 PULL 拉伸 + 果冻回弹 + 按压内散射柔光」</span>
+          <div class="cohesive-row">
+            <div class="lg-btn-group">
+              <button class="lg-surface lg-clear lg-btn" data-liquid-glass data-lg-pull data-lg-refraction="24">播放</button>
+              <button class="lg-surface lg-clear lg-btn" data-liquid-glass data-lg-pull data-lg-refraction="24">收藏</button>
+              <button class="lg-surface lg-clear lg-btn" data-liquid-glass data-lg-pull data-lg-refraction="24">分享</button>
+            </div>
+            <button class="lg-surface lg-tinted lg-btn" data-liquid-glass data-lg-pull data-lg-material="tinted" id="btn-tempo">
+              <span id="tempo-label">Tinted 材质 · 节奏：标准</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 独立 WebGL2 SDF 液态融合舞台（v2.0 黄金角模糊 + 焦散 + 环境反光 + 离屏节能） -->
+      <section class="lg-surface lg-clear lg-card stage-card" data-liquid-glass data-lg-jelly="false" data-lg-bezel="24" data-lg-refraction="20">
+        <div class="stage-header">
+          <h2>实时液滴融合舞台（Smooth-Min SDF + 暖色焦散）</h2>
+          <span class="stage-hint">按住并拖动水滴靠近主胶囊</span>
+        </div>
+        <div class="webgl-wrap">
+          <canvas id="liquid-stage"></canvas>
+          <div class="stage-overlay-label">
+            <strong>Liquid Surface</strong>
+            <span>Spiral Frost · Caustic · Mirror</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 真实 DOM 折射组件示例 -->
+      <section class="dom-showcase">
+        <article class="lg-surface lg-regular lg-card" data-liquid-glass data-lg-jelly="false">
+          <h3 class="widget-title">空间音频与通透卡片</h3>
+          <p class="widget-sub">滚动页面或切换「光学网格」，观察圆角倒角边缘对网格与大字的真实弯曲与彩色环境反光。</p>
+          <div class="metric-row">
+            <span class="metric-num">68%</span>
+            <span class="status-chip">Clear Optics</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <div class="btn-row">
+            <button class="inner-pill-btn inner-icon-btn" aria-label="上一曲">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="inner-pill-btn inner-icon-btn" aria-label="播放">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button class="inner-pill-btn inner-icon-btn" aria-label="下一曲">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+          </div>
+        </article>
+
+        <article class="lg-surface lg-frosted lg-card" data-liquid-glass data-lg-jelly="false" data-lg-refraction="14" data-lg-blur="9">
+          <h3 class="widget-title">高可读护栏卡片（Frosted）</h3>
+          <p class="widget-sub">承载正文与表单时自动降采样大磨砂，兼顾 60fps 性能、自动亮度反色与 WCAG 可读性。</p>
+          <div class="btn-row" style="margin-top: 20px;">
+            <button class="inner-pill-btn" id="btn-copy-params">复制当前参数</button>
+            <button class="inner-pill-btn" id="btn-reset-params">重置默认</button>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <!-- 右侧实时光学参数控制台 -->
+    <aside class="lg-surface lg-regular lg-card controls-card" data-liquid-glass data-lg-jelly="false">
+      <h2 class="widget-title" style="font-size: 17px;">实时光学参数台</h2>
+      <p class="widget-sub">同步调节全页 DOM 折射引擎与液滴舞台。</p>
+
+      <div class="control-group">
+        <label class="control-label" for="r-refraction">
+          <span>折射强度 (Refraction)</span>
+          <output id="o-refraction">20</output>
+        </label>
+        <input id="r-refraction" type="range" min="0" max="38" step="1" value="20" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-bezel">
+          <span>倒角折射带宽度 (Bezel px)</span>
+          <output id="o-bezel">24</output>
+        </label>
+        <input id="r-bezel" type="range" min="8" max="42" step="1" value="24" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-aberration">
+          <span>RGB 边缘色散 (Dispersion)</span>
+          <output id="o-aberration">2.2</output>
+        </label>
+        <input id="r-aberration" type="range" min="0" max="6" step="0.2" value="2.2" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-blur">
+          <span>螺旋磨砂半径 (Spiral Frost)</span>
+          <output id="o-blur">4.5</output>
+        </label>
+        <input id="r-blur" type="range" min="0" max="14" step="0.5" value="4.5" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-saturate">
+          <span>色彩通透饱和度 (Saturate)</span>
+          <output id="o-saturate">1.82</output>
+        </label>
+        <input id="r-saturate" type="range" min="1" max="2.4" step="0.05" value="1.82" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-caustic">
+          <span>焦散与环境反光 (Caustic/Mirror)</span>
+          <output id="o-caustic">0.60</output>
+        </label>
+        <input id="r-caustic" type="range" min="0" max="1.2" step="0.05" value="0.60" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-blend">
+          <span>液滴粘连融合度 (Smooth-Min)</span>
+          <output id="o-blend">42</output>
+        </label>
+        <input id="r-blend" type="range" min="6" max="80" step="2" value="42" />
+      </div>
+
+      <div class="divider"></div>
+      <div class="btn-row">
+        <button class="inner-pill-btn" id="preset-clear" style="flex:1;">晶莹</button>
+        <button class="inner-pill-btn" id="preset-droplet" style="flex:1;">强透镜</button>
+        <button class="inner-pill-btn" id="preset-soft" style="flex:1;">柔雾</button>
+      </div>
+      <div class="btn-row" style="margin-top: 8px;">
+        <button class="inner-pill-btn" id="preset-likui" style="flex:1;">高透的李逵（0 模糊 · 强色散）</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 底部悬浮液态玻璃 Dock -->
+  <div class="dock-wrap">
+    <div class="lg-surface lg-clear lg-dock" data-liquid-glass data-lg-jelly="false" data-lg-bezel="22" data-lg-refraction="22">
+      <button class="dock-icon" style="background:linear-gradient(135deg,#38bdf8,#2563eb);" title="Finder">F</button>
+      <button class="dock-icon" style="background:linear-gradient(135deg,#34d399,#059669);" title="Messages">M</button>
+      <button class="dock-icon" style="background:linear-gradient(135deg,#fb923c,#ea580c);" title="Photos">P</button>
+      <button class="dock-icon" style="background:linear-gradient(135deg,#f472b6,#db2777);" title="Music">♪</button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button class="dock-icon" style="background:linear-gradient(135deg,#94a3b8,#475569);" title="Settings">⚙</button>
+    </div>
+  </div>
+
+  <script>
+(function (global) {
+  'use strict';
+
+  /**
+   * 预设弹簧参数（解析式阻尼谐振子：omega = 固有角频率，zeta = 阻尼比）
+   * 悬停 X/Y 刻意采用错频欠阻尼（out-of-phase），呈现自然液滴果冻微晃感
+   */
+  const SPRINGS = {
+    press:  { omega: 16.0, zeta: 0.60 },
+    hoverX: { omega: 17.0, zeta: 0.42 },
+    hoverY: { omega: 12.0, zeta: 0.34 },
+    pull:   { omega: 24.0, zeta: 0.66 },
+    pullRelease: { omega: 15.0, zeta: 0.46 },
+    glow:   { omega: 11.0, zeta: 0.85 },
+  };
+
+  /**
+   * 解析式阻尼谐振子单步推进（永不发散、帧率无关）
+   * @param {{ x: number, v: number }} state 弹簧当前状态（原地更新）
+   * @param {number} target 目标位置
+   * @param {{ omega: number, zeta: number }} cfg 弹簧参数
+   * @param {number} dt 时间步长（秒）
+   * @param {number} scale 收敛容差缩放
+   * @returns {boolean} 是否仍在运动（false 表示已收敛可休眠）
+   */
+  function stepSpring(state, target, cfg, dt, scale = 1) {
+    const x0 = state.x - target;
+    const v0 = state.v;
+    const epsX = 5e-4 * scale;
+    const epsV = 5e-3 * scale;
+
+    if (Math.abs(x0) < epsX && Math.abs(v0) < epsV) {
+      state.x = target;
+      state.v = 0;
+      return false;
+    }
+
+    const w = cfg.omega;
+    const z = cfg.zeta;
+    const clampedDt = Math.min(Math.max(dt, 1e-4), 0.05);
+
+    if (z < 1 - 1e-4) {
+      // 欠阻尼：真实弹性过冲与回弹
+      const wd = w * Math.sqrt(1 - z * z);
+      const decay = Math.exp(-z * w * clampedDt);
+      const cos = Math.cos(wd * clampedDt);
+      const sin = Math.sin(wd * clampedDt);
+      const c2 = (v0 + z * w * x0) / wd;
+      const dx = decay * (x0 * cos + c2 * sin);
+      const dv =
+        decay *
+        ((c2 * wd - x0 * z * w) * cos - (x0 * wd + c2 * z * w) * sin);
+      state.x = target + dx;
+      state.v = dv;
+    } else if (Math.abs(z - 1) <= 1e-4) {
+      // 临界阻尼：最快无过冲收敛
+      const decay = Math.exp(-w * clampedDt);
+      const c2 = v0 + w * x0;
+      state.x = target + decay * (x0 + c2 * clampedDt);
+      state.v = decay * (c2 - w * (x0 + c2 * clampedDt));
+    } else {
+      // 过阻尼
+      const s = w * Math.sqrt(z * z - 1);
+      const r1 = -z * w + s;
+      const r2 = -z * w - s;
+      const c1 = (v0 - r2 * x0) / (r1 - r2);
+      const c2 = x0 - c1;
+      const e1 = Math.exp(r1 * clampedDt);
+      const e2 = Math.exp(r2 * clampedDt);
+      state.x = target + c1 * e1 + c2 * e2;
+      state.v = c1 * r1 * e1 + c2 * r2 * e2;
+    }
+
+    if (Math.abs(state.x - target) < epsX && Math.abs(state.v) < epsV) {
+      state.x = target;
+      state.v = 0;
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * 苹果风格橡皮筋非线性阻尼（位移越大阻力越强，有界渐近）
+   */
+  function rubberBand(offset, limit, resistance = 0.55) {
+    if (limit <= 0) return 0;
+    const sign = offset < 0 ? -1 : 1;
+    const abs = Math.abs(offset);
+    return sign * (1 - 1 / ((abs * resistance) / limit + 1)) * limit;
+  }
+
+  /**
+   * 根据拖拽位移计算保体积（area-preserving）拉伸参数
+   * 沿拖拽方向拉长，垂直方向按 1 / sqrt(stretch) 收缩
+   */
+  function computeVolumeStretch(pullX, pullY, width, height, speed = 0) {
+    const minDim = Math.max(24, Math.min(width, height));
+    const isSmall = minDim <= 72;
+    const dist = Math.hypot(pullX, pullY);
+    const maxStretch = isSmall ? 0.16 : 0.085;
+    const raw = (0.45 * dist) / minDim + Math.min(0.05, speed * 5e-5);
+    const stretch = 1 + Math.min(maxStretch, raw);
+    const shrink = 1 / Math.sqrt(stretch);
+    const angle = dist > 0.25 ? Math.atan2(pullY, pullX) : 0;
+    return { stretch, shrink, angle, dist };
+  }
+
+  /**
+   * 解析 CSS 颜色为 [r, g, b, a]
+   */
+  function parseCssColor(str) {
+    if (!str || str === 'transparent') return [0, 0, 0, 0];
+    const m = str.match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+))?\s*\)/i);
+    if (!m) return [0, 0, 0, 0];
+    return [
+      Number(m[1]),
+      Number(m[2]),
+      Number(m[3]),
+      m[4] === undefined ? 1 : Number(m[4]),
+    ];
+  }
+
+  /**
+   * 沿 DOM 父链探测最近不透明背景色并计算感知亮度，自动写入 data-glass-tone="light" | "dark"
+   * @param {HTMLElement} el
+   * @returns {'light' | 'dark'}
+   */
+  function detectBackdropTone(el) {
+    if (!el || typeof getComputedStyle === 'undefined') return 'dark';
+
+    // 若根节点显式声明了主题，作为后备基准
+    const rootTheme =
+      document.documentElement.dataset.glassTheme ||
+      document.body?.dataset?.glassTheme ||
+      '';
+
+    let cur = el.parentElement;
+    while (cur && cur !== document.documentElement) {
+      const cs = getComputedStyle(cur);
+      const [r, g, b, a] = parseCssColor(cs.backgroundColor);
+      if (a >= 0.45) {
+        const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        const tone = luma >= 0.52 ? 'light' : 'dark';
+        el.dataset.glassTone = tone;
+        return tone;
+      }
+      cur = cur.parentElement;
+    }
+
+    // 尝试探测固定背景层（如 .scene-bg）或 body
+    const bgEl = document.querySelector('[data-glass-backdrop], .scene-bg') || document.body;
+    if (bgEl) {
+      const cs = getComputedStyle(bgEl);
+      const [r, g, b, a] = parseCssColor(cs.backgroundColor);
+      if (a >= 0.45) {
+        const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        const tone = luma >= 0.52 ? 'light' : 'dark';
+        el.dataset.glassTone = tone;
+        return tone;
+      }
+    }
+
+    const fallback = rootTheme === 'light' ? 'light' : 'dark';
+    el.dataset.glassTone = fallback;
+    return fallback;
+  }
+
+  let globalTempo = 'default';
+
+  function setGlassTempo(tempo) {
+    globalTempo = tempo === 'quick' ? 'quick' : 'default';
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.glassTempo = globalTempo;
+    }
+  }
+
+  function getTempoScale(el) {
+    const local = el?.dataset?.lgTempo || globalTempo;
+    return local === 'quick' ? 1.55 : 1.0;
+  }
+
+  function prefersReducedMotion() {
+    return (
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  /**
+   * 独立的零依赖物理控制器：为任意元素赋予错频果冻悬停 + 保体积 PULL 拖拽拉伸 + 按压回弹
+   * 严格遵循静止零开销（Free at Rest）：所有弹簧收敛后自动停帧
+   */
+  class LiquidPhysicsController {
+    constructor() {
+      this.items = new Map();
+      this.rafId = 0;
+      this.lastTime = 0;
+      this.onUpdateCallbacks = new Set();
+    }
+
+    onStep(fn) {
+      this.onUpdateCallbacks.add(fn);
+      return () => this.onUpdateCallbacks.delete(fn);
+    }
+
+    attach(el, opts = {}) {
+      if (!el || this.items.has(el)) return this.items.get(el);
+
+      const ds = el.dataset || {};
+      const enablePull = opts.pull !== undefined ? opts.pull : ds.lgPull !== undefined && ds.lgPull !== 'false';
+      const enableJelly = opts.jelly !== undefined ? opts.jelly : ds.lgJelly !== 'false';
+
+      const item = {
+        el,
+        enablePull,
+        enableJelly,
+        dragging: false,
+        hovered: false,
+        pressed: false,
+        startX: 0,
+        startY: 0,
+        lastPointerX: 0,
+        lastPointerY: 0,
+        lastPointerT: 0,
+        speed: 0,
+        // 物理状态（解析弹簧）
+        press: { x: 0, v: 0 },
+        hoverX: { x: 0, v: 0 },
+        hoverY: { x: 0, v: 0 },
+        pullX: { x: 0, v: 0 },
+        pullY: { x: 0, v: 0 },
+        glow: { x: 0, v: 0 },
+        // 目标值
+        tPress: 0,
+        tHoverX: 0,
+        tHoverY: 0,
+        tPullX: 0,
+        tPullY: 0,
+        tGlow: 0,
+        // 按压锚点（归一化 0..1）
+        anchorX: 0.5,
+        anchorY: 0.5,
+        // 当前对外暴露的实时变换值
+        tx: 0,
+        ty: 0,
+        sx: 1,
+        sy: 1,
+        onStateChange: opts.onStateChange || null,
+      };
+
+      const onEnter = (e) => {
+        item.hovered = true;
+        if (item.enableJelly && !prefersReducedMotion()) {
+          const rect = el.getBoundingClientRect();
+          const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+          const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+          // 施加轻柔脉冲速度产生果冻感
+          item.hoverX.v += nx * 0.45;
+          item.hoverY.v += ny * 0.45;
+        }
+        this._wake();
+      };
+
+      const onMove = (e) => {
+        const rect = el.getBoundingClientRect();
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+        el.style.setProperty('--lg-mx', `${lx.toFixed(1)}px`);
+        el.style.setProperty('--lg-my', `${ly.toFixed(1)}px`);
+        el.style.setProperty('--lg-hover', '1');
+
+        if (item.dragging && item.enablePull && !prefersReducedMotion()) {
+          const now = performance.now();
+          const dtMs = Math.max(4, now - item.lastPointerT);
+          const dxStep = e.clientX - item.lastPointerX;
+          const dyStep = e.clientY - item.lastPointerY;
+          item.speed = Math.hypot(dxStep, dyStep) / (dtMs * 0.001);
+          item.lastPointerX = e.clientX;
+          item.lastPointerY = e.clientY;
+          item.lastPointerT = now;
+
+          const minDim = Math.min(rect.width, rect.height);
+          const isSmall = minDim <= 72;
+          const limit = isSmall ? 4 + 0.18 * minDim : 10;
+          const rawX = e.clientX - item.startX;
+          const rawY = e.clientY - item.startY;
+          item.tPullX = rubberBand(rawX, limit, 0.55);
+          item.tPullY = rubberBand(rawY, limit, 0.55);
+        } else if (item.enableJelly) {
+          const nx = (lx / Math.max(1, rect.width) - 0.5) * 2;
+          const ny = (ly / Math.max(1, rect.height) - 0.5) * 2;
+          item.tHoverX = nx * 0.012;
+          item.tHoverY = ny * 0.012;
+        }
+        this._wake();
+      };
+
+      const onLeave = () => {
+        item.hovered = false;
+        el.style.setProperty('--lg-hover', '0');
+        item.tHoverX = 0;
+        item.tHoverY = 0;
+        if (!item.dragging) {
+          item.tPress = 0;
+          item.tGlow = 0;
+        }
+        this._wake();
+      };
+
+      const onDown = (e) => {
+        if (e.button !== 0) return;
+        const rect = el.getBoundingClientRect();
+        item.pressed = true;
+        item.dragging = true;
+        item.startX = e.clientX;
+        item.startY = e.clientY;
+        item.lastPointerX = e.clientX;
+        item.lastPointerY = e.clientY;
+        item.lastPointerT = performance.now();
+        item.speed = 0;
+        item.anchorX = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+        item.anchorY = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+        item.tPress = 1;
+        item.tGlow = 1;
+        if (item.enablePull && el.setPointerCapture) {
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch (_) {
+            // 忽略非捕获元素
+          }
+        }
+        this._wake();
+      };
+
+      const onUp = (e) => {
+        if (!item.dragging && !item.pressed) return;
+        item.pressed = false;
+        item.dragging = false;
+        item.tPress = 0;
+        item.tPullX = 0;
+        item.tPullY = 0;
+        item.tGlow = 0;
+        item.speed = 0;
+        if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) {
+          try {
+            el.releasePointerCapture(e.pointerId);
+          } catch (_) {
+            // 忽略
+          }
+        }
+        this._wake();
+      };
+
+      el.addEventListener('pointerenter', onEnter, { passive: true });
+      el.addEventListener('pointermove', onMove, { passive: true });
+      el.addEventListener('pointerleave', onLeave, { passive: true });
+      el.addEventListener('pointerdown', onDown);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+
+      item.cleanup = () => {
+        el.removeEventListener('pointerenter', onEnter);
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerleave', onLeave);
+        el.removeEventListener('pointerdown', onDown);
+        el.removeEventListener('pointerup', onUp);
+        el.removeEventListener('pointercancel', onUp);
+        el.style.transform = '';
+      };
+
+      detectBackdropTone(el);
+      this.items.set(el, item);
+      return item;
+    }
+
+    detach(el) {
+      const item = this.items.get(el);
+      if (!item) return;
+      item.cleanup();
+      this.items.delete(el);
+    }
+
+    _wake() {
+      if (this.rafId) return;
+      this.lastTime = performance.now();
+      this.rafId = requestAnimationFrame((now) => this._tick(now));
+    }
+
+    _tick(now) {
+      this.rafId = 0;
+      const rawDt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) * 0.001));
+      this.lastTime = now;
+      const reduced = prefersReducedMotion();
+      let anyMoving = false;
+
+      for (const item of this.items.values()) {
+        const dt = rawDt * getTempoScale(item.el);
+        const pullCfg = item.dragging ? SPRINGS.pull : SPRINGS.pullRelease;
+
+        if (reduced) {
+          item.press.x = item.tPress; item.press.v = 0;
+          item.hoverX.x = 0; item.hoverX.v = 0;
+          item.hoverY.x = 0; item.hoverY.v = 0;
+          item.pullX.x = 0; item.pullX.v = 0;
+          item.pullY.x = 0; item.pullY.v = 0;
+          item.glow.x = item.tGlow; item.glow.v = 0;
+        } else {
+          const m1 = stepSpring(item.press, item.tPress, SPRINGS.press, dt, 1);
+          const m2 = stepSpring(item.hoverX, item.tHoverX, SPRINGS.hoverX, dt, 0.25);
+          const m3 = stepSpring(item.hoverY, item.tHoverY, SPRINGS.hoverY, dt, 0.25);
+          const m4 = stepSpring(item.pullX, item.tPullX, pullCfg, dt, 4);
+          const m5 = stepSpring(item.pullY, item.tPullY, pullCfg, dt, 4);
+          const m6 = stepSpring(item.glow, item.tGlow, SPRINGS.glow, dt, 1);
+          if (m1 || m2 || m3 || m4 || m5 || m6) anyMoving = true;
+        }
+
+        const rect = item.el.getBoundingClientRect();
+        const { stretch, shrink, angle, dist } = computeVolumeStretch(
+          item.pullX.x,
+          item.pullY.x,
+          rect.width || 80,
+          rect.height || 44,
+          item.speed
+        );
+
+        // 将沿拖动方向的保体积拉伸投影回 X/Y 轴 + 叠加错频果冻缩放 + 按压回弹
+        const cos2 = Math.cos(angle) * Math.cos(angle);
+        const sin2 = Math.sin(angle) * Math.sin(angle);
+        const pullSx = dist > 0.1 ? stretch * cos2 + shrink * sin2 : 1;
+        const pullSy = dist > 0.1 ? shrink * cos2 + stretch * sin2 : 1;
+
+        const pressScale = 1 - item.press.x * (item.enablePull ? 0.025 : 0.018);
+        const sx = pressScale * pullSx * (1 + item.hoverX.x);
+        const sy = pressScale * pullSy * (1 - item.hoverY.x * 0.85);
+        const tx = item.pullX.x;
+        const ty = item.pullY.x;
+
+        item.tx = tx;
+        item.ty = ty;
+        item.sx = sx;
+        item.sy = sy;
+
+        if (item.enablePull || item.enableJelly) {
+          if (Math.abs(tx) > 0.02 || Math.abs(ty) > 0.02 || Math.abs(sx - 1) > 0.0005 || Math.abs(sy - 1) > 0.0005) {
+            item.el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+          } else {
+            item.el.style.transform = '';
+          }
+        }
+
+        if (item.onStateChange) item.onStateChange(item);
+      }
+
+      for (const fn of this.onUpdateCallbacks) fn(anyMoving);
+
+      if (anyMoving) {
+        this.rafId = requestAnimationFrame((t) => this._tick(t));
+      }
+    }
+  }
+
+  global.LiquidPhysics = {
+    SPRINGS,
+    stepSpring,
+    rubberBand,
+    computeVolumeStretch,
+    detectBackdropTone,
+    setGlassTempo,
+    getTempoScale,
+    LiquidPhysicsController,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+(function (global) {
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const XLINK_NS = 'http://www.w3.org/1999/xlink';
+
+  const PRESETS = {
+    likui: {
+      material: 'clear',
+      refraction: 38,
+      bezelWidth: 12,
+      aberration: 6.0,
+      blur: 0.0,
+      saturate: 2.2,
+      caustic: 0.35,
+      mirror: 0.38,
+      blendK: 58,
+    },
+  };
+
+  const DEFAULT_OPTIONS = {
+    bezelWidth: 24,        // 凸面边缘折射带宽度 (px)
+    refraction: 20,        // 位移折射强度 (feDisplacementMap scale)
+    aberration: 2.2,       // RGB 边缘色散偏移系数 (0 = 关闭)
+    blur: 4.5,             // 内部光学柔化半径 (px)
+    saturate: 1.82,        // 通透色彩饱和度
+    caustic: 0.60,         // 底部暖色焦散强度
+    specularOpacity: 0.50, // 边缘折射高光与焦散贴图叠加透明度
+    maxMapDim: 384,        // 离屏贴图最大边长
+    forceSvg: false,       // 是否强制启用 SVG 滤镜（默认 Chromium 开启）
+    onIdleChange: null,
+  };
+
+  /**
+   * 检测浏览器是否支持将 SVG <filter> 用作原生 GPU 合成器 backdrop-filter: url(#...)
+   * Blink / Chromium 原生支持在合成器线程 120Hz 实时采样真实背景（滚动 0 延迟、0 错位、0 卡顿）。
+   */
+  function supportsSvgBackdropFilter() {
+    if (typeof navigator === 'undefined' || typeof CSS === 'undefined') return false;
+    const ua = navigator.userAgent;
+    const isChromium = /(Chrome|Chromium|Edg\/|Brave)/.test(ua) && !/Firefox/.test(ua);
+    const supportsBackdrop =
+      CSS.supports('backdrop-filter', 'blur(2px)') ||
+      CSS.supports('-webkit-backdrop-filter', 'blur(2px)');
+    return isChromium && supportsBackdrop;
+  }
+
+  function roundedRectSDF(px, py, halfW, halfH, radius) {
+    const cr = Math.min(radius, Math.min(halfW, halfH));
+    const qx = Math.abs(px) - (halfW - cr);
+    const qy = Math.abs(py) - (halfH - cr);
+    const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+    const inside = Math.min(Math.max(qx, qy), 0);
+    return outside + inside - cr;
+  }
+
+  function convexBezelSlope(t) {
+    const clamped = Math.max(0.001, Math.min(1, t));
+    if (clamped >= 1) return 0;
+    const inv = 1 - clamped;
+    const pow3 = inv * inv * inv;
+    const denom = Math.pow(Math.max(0.0001, 1 - pow3 * inv), 0.75);
+    return Math.min(2.6, pow3 / denom);
+  }
+
+  /**
+   * 为指定几何尺寸烘焙高精光学贴图（仅在尺寸或参数变化时烘焙一次，滚动时零开销）：
+   * 1) displacementUrl: 圆润代理场法线位移贴图（消除小圆角对角线折射折痕）
+   * 2) specularUrl: 左上迎光菲涅尔白边 + 右下反光 + 底部暖色焦散（Warm Caustic）
+   */
+  function bakeOpticalMaps(width, height, borderRadius, opts) {
+    const safeW = Math.max(16, Math.round(width));
+    const safeH = Math.max(16, Math.round(height));
+    const scaleDown = Math.min(1, opts.maxMapDim / Math.max(safeW, safeH));
+    const mapW = Math.max(16, Math.round(safeW * scaleDown));
+    const mapH = Math.max(16, Math.round(safeH * scaleDown));
+
+    const r = Math.min(borderRadius, Math.min(safeW, safeH) * 0.5) * scaleDown;
+    const bezel = Math.max(4, Math.min(opts.bezelWidth * scaleDown, Math.min(mapW, mapH) * 0.48));
+    // 圆润代理圆角：消除小圆角矩形对角线折痕
+    const proxyR = Math.max(r, Math.min(bezel * 0.9, Math.min(mapW, mapH) * 0.48));
+
+    const dispCanvas = document.createElement('canvas');
+    dispCanvas.width = mapW;
+    dispCanvas.height = mapH;
+    const dispCtx = dispCanvas.getContext('2d');
+    const dispImg = dispCtx.createImageData(mapW, mapH);
+    const dData = dispImg.data;
+
+    const specCanvas = document.createElement('canvas');
+    specCanvas.width = mapW;
+    specCanvas.height = mapH;
+    const specCtx = specCanvas.getContext('2d');
+    const specImg = specCtx.createImageData(mapW, mapH);
+    const sData = specImg.data;
+
+    const halfW = mapW * 0.5;
+    const halfH = mapH * 0.5;
+    const eps = 0.8;
+
+    const lightX = -0.62;
+    const lightY = -0.78;
+    const causticStrength = opts.caustic ?? 0.6;
+
+    for (let y = 0; y < mapH; y++) {
+      const py = y + 0.5 - halfH;
+      for (let x = 0; x < mapW; x++) {
+        const px = x + 0.5 - halfW;
+        const idx = (y * mapW + x) * 4;
+
+        const d = roundedRectSDF(px, py, halfW, halfH, r);
+        const depth = -d;
+
+        if (depth <= 0 || depth >= bezel) {
+          dData[idx] = 128;
+          dData[idx + 1] = 128;
+          dData[idx + 2] = 128;
+          dData[idx + 3] = 255;
+
+          sData[idx] = 255;
+          sData[idx + 1] = 255;
+          sData[idx + 2] = 255;
+          sData[idx + 3] = 0;
+          continue;
+        }
+
+        // 结合精确边界梯度与圆润代理场梯度，平滑消除折痕
+        const gxExact =
+          roundedRectSDF(px + eps, py, halfW, halfH, r) -
+          roundedRectSDF(px - eps, py, halfW, halfH, r);
+        const gyExact =
+          roundedRectSDF(px, py + eps, halfW, halfH, r) -
+          roundedRectSDF(px, py - eps, halfW, halfH, r);
+        const gxProxy =
+          roundedRectSDF(px + eps, py, halfW, halfH, proxyR) -
+          roundedRectSDF(px - eps, py, halfW, halfH, proxyR);
+        const gyProxy =
+          roundedRectSDF(px, py + eps, halfW, halfH, proxyR) -
+          roundedRectSDF(px, py - eps, halfW, halfH, proxyR);
+
+        const gx = gxExact * 0.55 + gxProxy * 0.45;
+        const gy = gyExact * 0.55 + gyProxy * 0.45;
+        const gLen = Math.hypot(gx, gy) || 1;
+        const nx = gx / gLen;
+        const ny = gy / gLen;
+
+        const t = depth / bezel;
+        const edgeAA = Math.min(1, depth / 1.4);
+        const slope = convexBezelSlope(t) * edgeAA;
+
+        const mag = Math.min(1, slope * 0.42);
+        const dx = -nx * mag;
+        const dy = -ny * mag;
+
+        dData[idx] = Math.max(0, Math.min(255, Math.round(128 + dx * 127)));
+        dData[idx + 1] = Math.max(0, Math.min(255, Math.round(128 + dy * 127)));
+        dData[idx + 2] = 128;
+        dData[idx + 3] = 255;
+
+        // 菲涅尔迎光高光 + 底部暖色焦散（Warm Caustic）
+        const rimFactor = Math.pow(1 - t, 3.2) * edgeAA;
+        const ndotl = nx * lightX + ny * lightY;
+        const primarySpec = Math.pow(Math.max(0, ndotl), 2.3) * 1.05;
+        const secondarySpec = Math.pow(Math.max(0, -ndotl), 3.0) * 0.44;
+        const whiteSpec = rimFactor * (0.14 + primarySpec + secondarySpec) * opts.specularOpacity;
+
+        // 底部法线朝下 (ny > 0) 汇聚一缕细腻暖色焦散
+        const downFactor = Math.pow(Math.max(0, ny), 2.2);
+        const warmCaustic = Math.pow(1 - t, 2.0) * edgeAA * downFactor * causticStrength * 0.36;
+
+        const totalA = Math.min(1, whiteSpec + warmCaustic);
+        const warmRatio = totalA > 1e-4 ? warmCaustic / totalA : 0;
+
+        sData[idx] = 255;
+        sData[idx + 1] = Math.round(255 - warmRatio * 18); // 暖白偏金
+        sData[idx + 2] = Math.round(255 - warmRatio * 40);
+        sData[idx + 3] = Math.round(totalA * 255);
+      }
+    }
+
+    dispCtx.putImageData(dispImg, 0, 0);
+    specCtx.putImageData(specImg, 0, 0);
+
+    return {
+      displacementUrl: dispCanvas.toDataURL('image/png'),
+      specularUrl: specCanvas.toDataURL('image/png'),
+    };
+  }
+
+  function createEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'href') {
+        el.setAttributeNS(XLINK_NS, 'xlink:href', String(v));
+        el.setAttribute('href', String(v));
+      } else {
+        el.setAttribute(k, String(v));
+      }
+    }
+    return el;
+  }
+
+  function buildFilterNode(id, width, height, maps, opts) {
+    const filter = createEl('filter', {
+      id,
+      x: '0%',
+      y: '0%',
+      width: '100%',
+      height: '100%',
+      filterUnits: 'objectBoundingBox',
+      primitiveUnits: 'userSpaceOnUse',
+      'color-interpolation-filters': 'sRGB',
+    });
+
+    filter.appendChild(
+      createEl('feImage', {
+        href: maps.displacementUrl,
+        x: 0,
+        y: 0,
+        width,
+        height,
+        preserveAspectRatio: 'none',
+        result: 'dispMap',
+      })
+    );
+
+    const isTinted = opts.material === 'tinted';
+    const effectiveRefract = isTinted ? opts.refraction * 0.45 : opts.refraction;
+    const effectiveBlur = isTinted ? Math.max(opts.blur, 7) : opts.blur;
+
+    const blurIn = effectiveBlur > 0.1 ? 'softBg' : 'SourceGraphic';
+    if (effectiveBlur > 0.1) {
+      filter.appendChild(
+        createEl('feGaussianBlur', {
+          in: 'SourceGraphic',
+          stdDeviation: (effectiveBlur * 0.48).toFixed(2),
+          edgeMode: 'duplicate',
+          result: 'softBg',
+        })
+      );
+    }
+
+    const refractedResult = 'refracted';
+
+    if (!isTinted && opts.aberration > 0.05 && effectiveRefract > 0) {
+      const scaleR = effectiveRefract + opts.aberration;
+      const scaleG = effectiveRefract;
+      const scaleB = Math.max(0, effectiveRefract - opts.aberration);
+
+      filter.appendChild(
+        createEl('feDisplacementMap', {
+          in: blurIn,
+          in2: 'dispMap',
+          scale: scaleR.toFixed(2),
+          xChannelSelector: 'R',
+          yChannelSelector: 'G',
+          result: 'dispR',
+        })
+      );
+      filter.appendChild(
+        createEl('feColorMatrix', {
+          in: 'dispR',
+          type: 'matrix',
+          values: '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0',
+          result: 'chanR',
+        })
+      );
+
+      filter.appendChild(
+        createEl('feDisplacementMap', {
+          in: blurIn,
+          in2: 'dispMap',
+          scale: scaleG.toFixed(2),
+          xChannelSelector: 'R',
+          yChannelSelector: 'G',
+          result: 'dispG',
+        })
+      );
+      filter.appendChild(
+        createEl('feColorMatrix', {
+          in: 'dispG',
+          type: 'matrix',
+          values: '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0',
+          result: 'chanG',
+        })
+      );
+
+      filter.appendChild(
+        createEl('feDisplacementMap', {
+          in: blurIn,
+          in2: 'dispMap',
+          scale: scaleB.toFixed(2),
+          xChannelSelector: 'R',
+          yChannelSelector: 'G',
+          result: 'dispB',
+        })
+      );
+      filter.appendChild(
+        createEl('feColorMatrix', {
+          in: 'dispB',
+          type: 'matrix',
+          values: '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0',
+          result: 'chanB',
+        })
+      );
+
+      filter.appendChild(
+        createEl('feBlend', {
+          in: 'chanR',
+          in2: 'chanG',
+          mode: 'screen',
+          result: 'chanRG',
+        })
+      );
+      filter.appendChild(
+        createEl('feBlend', {
+          in: 'chanRG',
+          in2: 'chanB',
+          mode: 'screen',
+          result: refractedResult,
+        })
+      );
+    } else {
+      filter.appendChild(
+        createEl('feDisplacementMap', {
+          in: blurIn,
+          in2: 'dispMap',
+          scale: effectiveRefract.toFixed(2),
+          xChannelSelector: 'R',
+          yChannelSelector: 'G',
+          result: refractedResult,
+        })
+      );
+    }
+
+    if (opts.specularOpacity > 0.01) {
+      filter.appendChild(
+        createEl('feImage', {
+          href: maps.specularUrl,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          preserveAspectRatio: 'none',
+          result: 'specMap',
+        })
+      );
+      filter.appendChild(
+        createEl('feComposite', {
+          in: 'specMap',
+          in2: refractedResult,
+          operator: 'over',
+          result: 'finalOut',
+        })
+      );
+    }
+
+    return filter;
+  }
+
+  class LiquidGlassRefraction {
+    constructor(globalOptions = {}) {
+      this.globalOptions = { ...DEFAULT_OPTIONS, ...globalOptions };
+      this.svgEnabled = this.globalOptions.forceSvg || supportsSvgBackdropFilter();
+      this.mode = this.svgEnabled ? 'compositor-gpu' : 'css-fallback';
+      this.dead = false;
+      this.entries = new Map();
+      this.counter = 0;
+      this.svgRoot = null;
+      this.defs = null;
+      this.resizeObserver = null;
+      this.isIdle = true;
+
+      // 接入零依赖液态物理层（果冻悬停 + 保体积 PULL 拉伸 + 按压内散射发光 + 静止自动停帧）
+      this.physics = global.LiquidPhysics
+        ? new global.LiquidPhysics.LiquidPhysicsController()
+        : null;
+      if (this.physics) {
+        this.physics.onStep((moving) => {
+          const nextIdle = !moving;
+          if (nextIdle !== this.isIdle) {
+            this.isIdle = nextIdle;
+            if (this.globalOptions.onIdleChange) {
+              this.globalOptions.onIdleChange(this.isIdle, this);
+            }
+          }
+        });
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver((list) => {
+          for (const item of list) {
+            const entry = this.entries.get(item.target);
+            if (entry) this._scheduleUpdate(entry);
+          }
+        });
+      }
+    }
+
+    _ensureSvgContainer() {
+      if (this.svgRoot && document.body.contains(this.svgRoot)) return;
+      const svg = createEl('svg', {
+        id: 'liquid-glass-svg-defs',
+        width: '0',
+        height: '0',
+        'aria-hidden': 'true',
+        style: 'position:fixed;left:-9999px;top:-9999px;width:0;height:0;pointer-events:none;',
+      });
+      const defs = createEl('defs');
+      svg.appendChild(defs);
+      document.body.appendChild(svg);
+      this.svgRoot = svg;
+      this.defs = defs;
+    }
+
+    _readElementOptions(el, override = {}) {
+      const ds = el.dataset || {};
+      const presetKey =
+        ds.lgPreset || (el.classList && el.classList.contains('lg-likui') ? 'likui' : '');
+      const presetOpts = presetKey && PRESETS[presetKey] ? PRESETS[presetKey] : {};
+      const parsed = {};
+      if (ds.lgBezel !== undefined) parsed.bezelWidth = parseFloat(ds.lgBezel);
+      if (ds.lgRefraction !== undefined) parsed.refraction = parseFloat(ds.lgRefraction);
+      if (ds.lgAberration !== undefined) parsed.aberration = parseFloat(ds.lgAberration);
+      if (ds.lgBlur !== undefined) parsed.blur = parseFloat(ds.lgBlur);
+      if (ds.lgSaturate !== undefined) parsed.saturate = parseFloat(ds.lgSaturate);
+      if (ds.lgCaustic !== undefined) parsed.caustic = parseFloat(ds.lgCaustic);
+      if (ds.lgSpecular !== undefined) parsed.specularOpacity = parseFloat(ds.lgSpecular);
+      if (ds.lgMaterial !== undefined) parsed.material = ds.lgMaterial;
+      return { ...this.globalOptions, ...presetOpts, ...parsed, ...override };
+    }
+
+    attach(el, options = {}) {
+      if (!el || this.entries.has(el)) return;
+      const id = `lg-filter-${++this.counter}`;
+      const entry = {
+        el,
+        id,
+        options: this._readElementOptions(el, options),
+        rafId: 0,
+        lastKey: '',
+      };
+
+      if (this.physics) {
+        this.physics.attach(el, {
+          onStateChange: (phys) => {
+            el.style.setProperty('--lg-glow', phys.glow.x.toFixed(3));
+            el.style.setProperty('--lg-press-x', `${(phys.anchorX * 100).toFixed(1)}%`);
+            el.style.setProperty('--lg-press-y', `${(phys.anchorY * 100).toFixed(1)}%`);
+          },
+        });
+      } else {
+        const onPointerMove = (e) => {
+          const rect = el.getBoundingClientRect();
+          el.style.setProperty('--lg-mx', `${(e.clientX - rect.left).toFixed(1)}px`);
+          el.style.setProperty('--lg-my', `${(e.clientY - rect.top).toFixed(1)}px`);
+          el.style.setProperty('--lg-hover', '1');
+        };
+        const onPointerLeave = () => el.style.setProperty('--lg-hover', '0');
+        el.addEventListener('pointermove', onPointerMove, { passive: true });
+        el.addEventListener('pointerleave', onPointerLeave, { passive: true });
+        entry.cleanupEvents = () => {
+          el.removeEventListener('pointermove', onPointerMove);
+          el.removeEventListener('pointerleave', onPointerLeave);
+        };
+      }
+
+      this.entries.set(el, entry);
+      if (this.resizeObserver) this.resizeObserver.observe(el);
+      this._renderEntry(entry);
+    }
+
+    register(el, options = {}) {
+      this.attach(el, options);
+    }
+
+    attachAll(selector = '[data-liquid-glass]') {
+      document.querySelectorAll(selector).forEach((el) => this.attach(el));
+      if (this.globalOptions.onIdleChange) {
+        this.globalOptions.onIdleChange(true, this);
+      }
+      return this;
+    }
+
+    registerAll(selector = '[data-liquid-glass]') {
+      return this.attachAll(selector);
+    }
+
+    invalidateAll() {
+      for (const entry of this.entries.values()) {
+        if (global.LiquidPhysics) {
+          global.LiquidPhysics.detectBackdropTone(entry.el);
+        }
+      }
+    }
+
+    updateGlobalOptions(nextOptions = {}) {
+      this.globalOptions = { ...this.globalOptions, ...nextOptions };
+      for (const entry of this.entries.values()) {
+        entry.options = this._readElementOptions(entry.el, nextOptions);
+        entry.lastKey = '';
+        this._scheduleUpdate(entry);
+      }
+    }
+
+    updateElement(el, nextOptions = {}) {
+      const entry = this.entries.get(el);
+      if (!entry) return;
+      entry.options = { ...entry.options, ...nextOptions };
+      entry.lastKey = '';
+      this._scheduleUpdate(entry);
+    }
+
+    _scheduleUpdate(entry) {
+      if (entry.rafId) cancelAnimationFrame(entry.rafId);
+      entry.rafId = requestAnimationFrame(() => {
+        entry.rafId = 0;
+        this._renderEntry(entry);
+      });
+    }
+
+    _renderEntry(entry) {
+      const { el, id, options } = entry;
+
+      if (!this.svgEnabled || options.refraction <= 0.1) {
+        el.style.removeProperty('--lg-filter');
+        el.dataset.lgMode = 'css-fallback';
+        return;
+      }
+
+      const rect = el.getBoundingClientRect();
+      const width = Math.round(rect.width);
+      const height = Math.round(rect.height);
+      if (width < 12 || height < 12) return;
+
+      const cs = getComputedStyle(el);
+      const borderRadius = parseFloat(cs.borderTopLeftRadius) || 0;
+      const key = `${width}x${height}r${borderRadius.toFixed(1)}b${options.bezelWidth}s${options.refraction}a${options.aberration}u${options.blur}c${options.caustic}m${options.material || 'clear'}`;
+
+      if (entry.lastKey === key) return;
+      entry.lastKey = key;
+
+      this._ensureSvgContainer();
+      const maps = bakeOpticalMaps(width, height, borderRadius, options);
+      const newFilter = buildFilterNode(id, width, height, maps, options);
+
+      const oldFilter = this.defs.querySelector(`#${id}`);
+      if (oldFilter) {
+        this.defs.replaceChild(newFilter, oldFilter);
+      } else {
+        this.defs.appendChild(newFilter);
+      }
+
+      el.style.setProperty(
+        '--lg-filter',
+        `url(#${id}) saturate(var(--lg-saturate, ${options.saturate})) brightness(var(--lg-brightness, 1.05))`
+      );
+      el.dataset.lgMode = 'compositor-gpu';
+    }
+
+    detach(el) {
+      const entry = this.entries.get(el);
+      if (!entry) return;
+      if (entry.rafId) cancelAnimationFrame(entry.rafId);
+      if (entry.cleanupEvents) entry.cleanupEvents();
+      if (this.physics) this.physics.detach(el);
+      if (this.resizeObserver) this.resizeObserver.unobserve(el);
+      const oldFilter = this.defs && this.defs.querySelector(`#${entry.id}`);
+      if (oldFilter) oldFilter.remove();
+      el.style.removeProperty('--lg-filter');
+      this.entries.delete(el);
+    }
+
+    destroy() {
+      for (const el of Array.from(this.entries.keys())) {
+        this.detach(el);
+      }
+      if (this.resizeObserver) this.resizeObserver.disconnect();
+      if (this.svgRoot) this.svgRoot.remove();
+    }
+  }
+
+  function initLiquidGlass(options = {}) {
+    const engine = new LiquidGlassRefraction(options);
+    engine.attachAll();
+    return engine;
+  }
+
+  global.LiquidGlassRefraction = LiquidGlassRefraction;
+  global.LiquidGlassPresets = { ...(global.LiquidGlassPresets || {}), ...PRESETS };
+  global.initLiquidGlass = initLiquidGlass;
+  global.supportsSvgBackdropFilter = supportsSvgBackdropFilter;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+(function (global) {
+  'use strict';
+
+  const VERT_SRC = `#version 300 es
+  precision highp float;
+  const vec2 POS[3] = vec2[3](
+    vec2(-1.0, -1.0),
+    vec2( 3.0, -1.0),
+    vec2(-1.0,  3.0)
+  );
+  out vec2 vUv;
+  void main() {
+    vec2 p = POS[gl_VertexID];
+    vUv = p * 0.5 + 0.5;
+    gl_Position = vec4(p, 0.0, 1.0);
+  }`;
+
+  /**
+   * 旗舰级苹果液态玻璃片元着色器：
+   * - 圆角矩形 SDF + 最多 4 个相邻按钮 Smooth-Min 融并 + 4px 接缝权重过渡
+   * - 圆润代理场（Proxy Field）防止小圆角折射折痕 + 中心凸透镜微放大
+   * - 32 点黄金角螺旋磨砂 + RGB 边缘物理色散
+   * - 菲涅尔边缘高光 + 周围环境彩色反光（MIRROR）+ 底部暖色焦散（Caustic）
+   * - 按压保色相内散射柔光（GLOW）+ Clear / Tinted 双材质分支
+   */
+  const FRAG_SRC = `#version 300 es
+  precision highp float;
+
+  in vec2 vUv;
+  out vec4 fragColor;
+
+  uniform sampler2D uBack;      // 当前玻璃区域（含外扩边距）对应的 DOM 背景光栅纹理
+  uniform vec2 uCanvasSize;     // 画布 CSS 像素尺寸（含 2*uPad）
+  uniform vec2 uBoxSize;        // 玻璃本体 CSS 像素宽高
+  uniform float uRadius;        // 玻璃本体圆角 (px)
+  uniform float uPad;           // 外扩边距 (px)，用于投影与相邻按钮融并桥梁
+
+  // 光学核心参数
+  uniform float uBezel;         // 倒角折射带宽度 (px)
+  uniform float uRefraction;    // 边缘折射强度
+  uniform float uAberration;    // RGB 边缘色散系数
+  uniform float uBlur;          // 中心光学磨砂半径 (px)
+  uniform float uSaturate;      // 通透色彩饱和度
+  uniform float uMagnify;       // 中心轻微凸透镜放大系数
+  uniform float uCaustic;       // 底部暖色焦散强度
+  uniform float uMirror;        // 边缘环境彩色反光强度
+
+  // 材质与主题
+  uniform float uMaterial;      // 1.0 = clear（全光学折射），0.0 = tinted（着色玻璃）
+  uniform float uTone;          // 1.0 = light 背景，0.0 = dark 背景
+  uniform vec4 uTintColor;      // 玻璃介质叠色 (rgb, alpha)
+
+  // 动态交互光效（指针方向 + 按压内散射发光）
+  uniform vec2 uPointerUv;      // 指针相对画布位置 (0..1)
+  uniform float uHover;         // 悬停强度 (0..1)
+  uniform vec2 uPressUv;        // 按压落点锚点 (0..1)
+  uniform float uGlow;          // 按压内散射发光强度 (0..1)
+
+  // 相邻可融并按钮（最多 4 个，格式：cx, cy, halfW, halfH，圆角存 uNearR）
+  uniform int uNearCount;
+  uniform vec4 uNearBox[4];
+  uniform float uNearR[4];
+  uniform float uCohesion;      // 融并平滑半径 (px)
+
+  const float GOLDEN_ANGLE = 2.39996323;
+
+  float sdRoundedBox(vec2 p, vec2 b, float r) {
+    float cr = min(r, min(b.x, b.y));
+    vec2 q = abs(p) - b + vec2(cr);
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - cr;
+  }
+
+  float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+  }
+
+  // 主体 + 相邻按钮联合距离场
+  float mergedSDF(vec2 local, out float dSelf, out float dNearest) {
+    vec2 halfB = uBoxSize * 0.5;
+    dSelf = sdRoundedBox(local, halfB, uRadius);
+    float d = dSelf;
+    dNearest = 1e5;
+
+    for (int i = 0; i < 4; i++) {
+      if (i >= uNearCount) break;
+      vec4 nb = uNearBox[i];
+      float dn = sdRoundedBox(local - nb.xy, nb.zw, uNearR[i]);
+      dNearest = min(dNearest, dn);
+      if (uCohesion > 0.5) {
+        d = smin(d, dn, uCohesion);
+      }
+    }
+    return d;
+  }
+
+  // 更圆润的代理场（Proxy Field），防止小圆角盒子对角线出现折射折痕
+  float proxySDF(vec2 local) {
+    vec2 halfB = uBoxSize * 0.5;
+    float proxyR = max(uRadius, min(uBezel * 0.9, min(halfB.x, halfB.y)));
+    float d = sdRoundedBox(local, halfB, proxyR);
+    for (int i = 0; i < 4; i++) {
+      if (i >= uNearCount) break;
+      vec4 nb = uNearBox[i];
+      float pr = max(uNearR[i], min(uBezel * 0.9, min(nb.z, nb.w)));
+      float dn = sdRoundedBox(local - nb.xy, nb.zw, pr);
+      if (uCohesion > 0.5) d = smin(d, dn, uCohesion);
+    }
+    return d;
+  }
+
+  vec2 calcNormal(vec2 local) {
+    const float e = 1.25;
+    float a, b;
+    float gx = proxySDF(local + vec2(e, 0.0)) - proxySDF(local - vec2(e, 0.0));
+    float gy = proxySDF(local + vec2(0.0, e)) - proxySDF(local - vec2(0.0, e));
+    // 兼顾精确边界局部法线
+    float sx = mergedSDF(local + vec2(e, 0.0), a, b) - mergedSDF(local - vec2(e, 0.0), a, b);
+    float sy = mergedSDF(local + vec2(0.0, e), a, b) - mergedSDF(local - vec2(0.0, e), a, b);
+    vec2 g = mix(vec2(sx, sy), vec2(gx, gy), 0.45);
+    float len = length(g);
+    return len > 1e-4 ? g / len : vec2(0.0, -1.0);
+  }
+
+  vec3 sampleBack(vec2 uv) {
+    return texture(uBack, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
+  }
+
+  // 32 点黄金角螺旋高斯磨砂（细腻顺滑且滚动无闪烁）
+  vec3 sampleSpiralBlur(vec2 uv, float sigmaPx) {
+    if (sigmaPx <= 0.35) return sampleBack(uv);
+    vec2 invSize = 1.0 / max(uCanvasSize, vec2(1.0));
+    vec3 acc = sampleBack(uv) * 0.14;
+    float wSum = 0.14;
+    float maxR = sigmaPx * 2.2;
+
+    // 使用 24~32 点黄金角螺旋（24 点在移动端与桌面端性能/细腻度最均衡）
+    for (int i = 1; i <= 24; i++) {
+      float fi = float(i);
+      float frac = fi / 24.0;
+      float r = sqrt(frac) * maxR;
+      float theta = fi * GOLDEN_ANGLE;
+      vec2 off = vec2(cos(theta), sin(theta)) * r * invSize;
+      float w = exp(-2.2 * frac);
+      acc += sampleBack(uv + off) * w;
+      wSum += w;
+    }
+    return acc / wSum;
+  }
+
+  vec3 adjustSaturation(vec3 c, float sat) {
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return mix(vec3(l), c, sat);
+  }
+
+  void main() {
+    // 统一转为以画布中心为原点、Y 向下为正的 CSS 像素坐标（与 DOM 一致）
+    vec2 cssPx = vec2(vUv.x * uCanvasSize.x, (1.0 - vUv.y) * uCanvasSize.y);
+    vec2 local = cssPx - uCanvasSize * 0.5;
+    vec2 texUv = vec2(vUv.x, 1.0 - vUv.y); // uBack 通过 DOM Canvas (Y 向下) 绘制，FLIP_Y=false
+
+    float dSelf, dNearest;
+    float d = mergedSDF(local, dSelf, dNearest);
+
+    // 多独立 Canvas 相邻融并接缝平滑权重（在两按钮中垂线 ±4px 平滑交叉淡入，消除双画布叠加硬边）
+    float seamAlpha = 1.0;
+    if (uNearCount > 0 && dNearest < 24.0) {
+      seamAlpha = smoothstep(-4.0, 4.0, dNearest - dSelf);
+    }
+
+    // 玻璃外部：渲染柔和接触投影 + 漫射环境阴影（预乘 Alpha 输出，画布边缘平滑渐隐至 0 杜绝矩形框）
+    if (d > 0.0) {
+      float a1, b1;
+      float shadowD = mergedSDF(local - vec2(0.0, 6.0), a1, b1);
+      float softShadow = exp(-max(shadowD, 0.0) * 0.16) * (uTone > 0.5 ? 0.13 : 0.34);
+      float contactShadow = exp(-d * 0.42) * (uTone > 0.5 ? 0.07 : 0.22);
+      float edgeDist = min(min(cssPx.x, uCanvasSize.x - cssPx.x), min(cssPx.y, uCanvasSize.y - cssPx.y));
+      float edgeFade = smoothstep(0.0, max(2.0, uPad * 0.72), edgeDist);
+      float sh = clamp(softShadow + contactShadow, 0.0, 0.65) * seamAlpha * edgeFade;
+      fragColor = vec4(0.0, 0.0, 0.0, sh);
+      return;
+    }
+
+    // 玻璃内部光学计算
+    float depth = -d;
+    float bezel = max(4.0, min(uBezel, min(uBoxSize.x, uBoxSize.y) * 0.48));
+    float t = clamp(depth / bezel, 0.0, 1.0);
+    vec2 n = calcNormal(local);
+
+    // 椭圆凸面高度与斜率曲线
+    float u = pow(t, 1.0 / 1.35);
+    float height = sqrt(max(0.0, 1.0 - (1.0 - u) * (1.0 - u)));
+    float inv = 1.0 - t;
+    float slope = (inv * inv * inv) / pow(max(0.0008, 1.0 - inv * inv * inv * inv), 0.75);
+    slope = min(slope, 2.8);
+
+    // 1. 仅对小控件施加极细腻中心微放大（大卡片中心 1:1 真实透射，避免背景文字与网格整体错位）
+    float smallFactor = smoothstep(300.0, 90.0, min(uBoxSize.x, uBoxSize.y));
+    vec2 magShift = clamp(-local * (uMagnify * height * 0.016), vec2(-2.2), vec2(2.2)) * smallFactor;
+    vec2 bendShift = -n * slope * uRefraction * 1.08;
+    vec2 dispUv = (magShift + bendShift) / max(uCanvasSize, vec2(1.0));
+    vec2 chromaStep = (-n * slope * uAberration * 0.58) / max(uCanvasSize, vec2(1.0));
+
+    vec3 glass;
+    if (uMaterial > 0.5) {
+      // Clear 透明光学折射分支
+      float localBlur = uBlur * mix(0.7, 1.25, 1.0 - t);
+      float rCh = sampleSpiralBlur(texUv + dispUv + chromaStep, localBlur).r;
+      float gCh = sampleSpiralBlur(texUv + dispUv, localBlur).g;
+      float bCh = sampleSpiralBlur(texUv + dispUv - chromaStep, localBlur).b;
+      vec3 refracted = adjustSaturation(vec3(rCh, gCh, bCh), uSaturate);
+
+      // 2. 周围环境彩色反光（MIRROR）：向外采样 3 档距离环境色，与底图色差映射为边缘玻璃彩边
+      if (uMirror > 0.01 && t < 0.72) {
+        float lookPx = clamp(min(uBoxSize.x, uBoxSize.y) * 0.35, 16.0, 56.0);
+        vec2 invS = 1.0 / max(uCanvasSize, vec2(1.0));
+        vec3 seen =
+          sampleBack(texUv + n * (lookPx * 0.4) * invS) * 0.25 +
+          sampleBack(texUv + n * (lookPx * 0.7) * invS) * 0.35 +
+          sampleBack(texUv + n * (lookPx * 1.0) * invS) * 0.40;
+        vec3 under = sampleBack(texUv);
+        vec3 envDiff = max(vec3(0.0), seen - under * 0.65);
+        float mirrorBand = pow(1.0 - clamp(t / 0.72, 0.0, 1.0), 2.4);
+        refracted += envDiff * mirrorBand * uMirror * 0.38;
+      }
+
+      // 混合轻微玻璃介质底色
+      glass = mix(refracted, uTintColor.rgb, uTintColor.a);
+    } else {
+      // Tinted 着色玻璃分支（纯色背景或高对比控件专用，通透不发灰）
+      vec3 under = sampleSpiralBlur(texUv + dispUv * 0.45, uBlur * 1.15);
+      float edgeClear = pow(1.0 - t, 2.2) * 0.45;
+      glass = mix(uTintColor.rgb, adjustSaturation(under, uSaturate), clamp(0.28 + edgeClear, 0.0, 0.8));
+    }
+
+    // 3. 顶部天光漫射 + 左上主迎光 / 右下环境反光菲涅尔高光
+    vec2 pointerDir = normalize((uPointerUv - vec2(0.5)) * vec2(1.0, 1.0) + vec2(0.001));
+    vec2 baseLight = normalize(vec2(-0.60, -0.80));
+    vec2 lightDir = normalize(mix(baseLight, pointerDir, uHover * 0.32));
+
+    float ndotl = dot(n, lightDir);
+    float rim = pow(clamp(1.0 - t, 0.0, 1.0), 4.0);
+    float sharpRim = smoothstep(2.4, 0.0, depth);
+    float fresnel = rim * 0.22 + sharpRim * 0.28;
+
+    float specPrimary = pow(max(0.0, ndotl), 2.3) * (rim * 0.72 + sharpRim * 0.85);
+    float specSecondary = pow(max(0.0, -ndotl), 3.0) * (rim * 0.28 + sharpRim * 0.36);
+
+    float specBoost = uTone > 0.5 ? 0.92 : 0.76;
+    glass += vec3(1.0) * (specPrimary + specSecondary + fresnel * 0.45) * specBoost;
+
+    // 顶部柔和天光
+    float topSheen = smoothstep(0.55, 0.0, (local.y / max(1.0, uBoxSize.y)) + 0.5) * (uTone > 0.5 ? 0.14 : 0.085);
+    glass += vec3(1.0) * topSheen;
+
+    // 4. 底部暖色焦散（Caustic）：模拟穿过凸面玻璃在底缘汇聚的细微暖光
+    if (uCaustic > 0.01) {
+      float downFactor = pow(max(0.0, n.y), 2.2);
+      float causticBand = smoothstep(0.65, 0.0, t) * (1.0 - smoothstep(0.0, 0.18, t) * 0.35);
+      glass += vec3(1.0, 0.93, 0.85) * downFactor * causticBand * uCaustic * (uTone > 0.5 ? 0.22 : 0.28);
+    }
+
+    // 5. 鼠标局部动态镜面光斑
+    if (uHover > 0.01) {
+      float pDist = length((texUv - uPointerUv) * (uCanvasSize / max(1.0, min(uBoxSize.x, uBoxSize.y))));
+      float sheen = exp(-pDist * pDist * 1.8) * uHover * (uTone > 0.5 ? 0.24 : 0.14);
+      glass += vec3(1.0) * sheen;
+    }
+
+    // 6. 按压内散射发光（GLOW）：保色相非线性提亮，模拟光线在液态玻璃内散射
+    if (uGlow > 0.005) {
+      float gDist = length((texUv - uPressUv) * (uCanvasSize / max(1.0, min(uBoxSize.x, uBoxSize.y))));
+      float glowMask = exp(-gDist * gDist * 1.4) * uGlow;
+      float luma = max(0.04, dot(glass, vec3(0.2126, 0.7152, 0.0722)));
+      float boosted = pow(luma, 1.0 / (1.0 + glowMask * 0.9));
+      glass = mix(glass, glass * (boosted / luma) + vec3(0.08 * glowMask), clamp(glowMask, 0.0, 1.0));
+    }
+
+    // 浅色主题下补一圈极细冷灰轮廓防融进白底
+    if (uTone > 0.5) {
+      float outerLine = smoothstep(1.3, 0.0, depth);
+      glass = mix(glass, glass * 0.86, outerLine * 0.22);
+    }
+
+    float aa = smoothstep(0.0, 1.35, depth) * seamAlpha;
+    vec3 outRgb = clamp(glass, 0.0, 1.0);
+    // 预乘 Alpha 输出
+    fragColor = vec4(outRgb * aa, aa);
+  }`;
+
+  /* ==========================================================================
+     轻量区域 DOM 背景光栅化器（支持纯色、多层线性/径向渐变、网格平铺、图片、文字、圆角）
+     ========================================================================== */
+
+  function splitTopLevel(str, sep = ',') {
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth = Math.max(0, depth - 1);
+      else if (ch === sep && depth === 0) {
+        parts.push(str.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    const tail = str.slice(start).trim();
+    if (tail) parts.push(tail);
+    return parts;
+  }
+
+  function parseLength(token, ref) {
+    if (!token) return ref;
+    const t = token.trim();
+    if (t.endsWith('%')) return (parseFloat(t) / 100) * ref;
+    if (t.endsWith('px')) return parseFloat(t);
+    const n = parseFloat(t);
+    return Number.isFinite(n) ? n : ref;
+  }
+
+  function parseColorStops(tokens, spanLen = 100) {
+    const stops = [];
+    tokens.forEach((raw, idx) => {
+      const t = raw.trim();
+      if (!t) return;
+      // 匹配尾部百分比或像素位置（如 1px 网格线）
+      const m = t.match(/^(.*?)\s+([\d.]+%|[\d.]+px)$/);
+      let color = t;
+      let pos = null;
+      if (m) {
+        color = m[1].trim();
+        if (m[2].endsWith('%')) {
+          pos = parseFloat(m[2]) / 100;
+        } else if (m[2].endsWith('px')) {
+          pos = Math.max(0, Math.min(1, parseFloat(m[2]) / Math.max(1, spanLen)));
+        }
+      }
+      stops.push({ color, pos, idx });
+    });
+    const n = stops.length;
+    if (n === 0) return [];
+    if (stops[0].pos === null) stops[0].pos = 0;
+    if (n > 1 && stops[n - 1].pos === null) stops[n - 1].pos = 1;
+    for (let i = 1; i < n - 1; i++) {
+      if (stops[i].pos === null) {
+        stops[i].pos = i / (n - 1);
+      }
+    }
+    return stops;
+  }
+
+  function drawLinearGradientLayer(ctx, inner, w, h) {
+    const args = splitTopLevel(inner, ',');
+    if (args.length < 2) return;
+    let angleDeg = 180;
+    let stopStart = 0;
+    const first = args[0].trim();
+    if (first.endsWith('deg')) {
+      angleDeg = parseFloat(first);
+      stopStart = 1;
+    } else if (first.startsWith('to ')) {
+      stopStart = 1;
+      if (first.includes('right') && first.includes('bottom')) angleDeg = 135;
+      else if (first.includes('left') && first.includes('bottom')) angleDeg = 225;
+      else if (first.includes('right') && first.includes('top')) angleDeg = 45;
+      else if (first.includes('left') && first.includes('top')) angleDeg = 315;
+      else if (first.includes('right')) angleDeg = 90;
+      else if (first.includes('left')) angleDeg = 270;
+      else if (first.includes('top')) angleDeg = 0;
+      else angleDeg = 180;
+    }
+    const rad = ((angleDeg - 90) * Math.PI) / 180;
+    const totalLen = Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad));
+    const halfLen = totalLen * 0.5;
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const dx = Math.cos(rad) * halfLen;
+    const dy = Math.sin(rad) * halfLen;
+
+    const grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+    const stops = parseColorStops(args.slice(stopStart), totalLen);
+    for (const s of stops) {
+      try {
+        grad.addColorStop(Math.max(0, Math.min(1, s.pos)), s.color);
+      } catch (_) {
+        // 忽略非常规色值
+      }
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function drawRadialGradientLayer(ctx, inner, w, h) {
+    const args = splitTopLevel(inner, ',');
+    if (args.length < 2) return;
+    let cx = w * 0.5;
+    let cy = h * 0.5;
+    let rx = w * 0.5;
+    let ry = h * 0.5;
+    let stopStart = 0;
+
+    const first = args[0].trim();
+    const isShapeHeader =
+      first.includes('at ') ||
+      first.startsWith('circle') ||
+      first.startsWith('ellipse') ||
+      /^[\d.]+%/.test(first);
+
+    if (isShapeHeader) {
+      stopStart = 1;
+      const [sizePart, posPart] = first.split(/\s+at\s+/i);
+      if (posPart) {
+        const pToks = posPart.trim().split(/\s+/);
+        cx = parseLength(pToks[0], w);
+        cy = parseLength(pToks[1] || '50%', h);
+      }
+      if (sizePart) {
+        const sToks = sizePart.replace(/circle|ellipse|closest-side|farthest-corner/gi, '').trim().split(/\s+/).filter(Boolean);
+        if (sToks.length >= 2) {
+          rx = parseLength(sToks[0], w);
+          ry = parseLength(sToks[1], h);
+        } else if (sToks.length === 1) {
+          rx = parseLength(sToks[0], w);
+          ry = rx;
+        }
+      }
+    }
+
+    const r = Math.max(1, Math.max(rx, ry));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(rx / r, ry / r);
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    const stops = parseColorStops(args.slice(stopStart));
+    for (const s of stops) {
+      try {
+        grad.addColorStop(Math.max(0, Math.min(1, s.pos)), s.color);
+      } catch (_) {
+        // 忽略非常规色值
+      }
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(-cx * (r / Math.max(1, rx)) - r, -cy * (r / Math.max(1, ry)) - r, (w + r * 2) * (r / Math.max(1, rx)), (h + r * 2) * (r / Math.max(1, ry)));
+    ctx.restore();
+  }
+
+  function paintBackgroundImageLayers(ctx, cs, rect) {
+    const bgImg = cs.backgroundImage;
+    if (!bgImg || bgImg === 'none') return;
+    const layers = splitTopLevel(bgImg, ',');
+    const sizes = splitTopLevel(cs.backgroundSize || 'auto', ',');
+
+    // CSS background-image 从后往前叠画（最后一层在最底）
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const layer = layers[i];
+      const sizeStr = sizes[i % sizes.length] || '100% 100%';
+      const sizeParts = sizeStr.split(/\s+/);
+      const tileW = sizeStr === 'auto' || sizeStr === 'cover' || sizeStr === 'contain'
+        ? rect.width
+        : parseLength(sizeParts[0], rect.width);
+      const tileH = sizeStr === 'auto' || sizeStr === 'cover' || sizeStr === 'contain'
+        ? rect.height
+        : parseLength(sizeParts[1] || sizeParts[0], rect.height);
+
+      const isTiled = tileW > 2 && tileH > 2 && (tileW < rect.width - 1 || tileH < rect.height - 1);
+
+      const drawSingle = (c, w, h) => {
+        if (layer.startsWith('linear-gradient(')) {
+          drawLinearGradientLayer(c, layer.slice(16, -1), w, h);
+        } else if (layer.startsWith('radial-gradient(')) {
+          drawRadialGradientLayer(c, layer.slice(16, -1), w, h);
+        }
+      };
+
+      if (isTiled) {
+        const tile = document.createElement('canvas');
+        tile.width = Math.max(2, Math.round(tileW));
+        tile.height = Math.max(2, Math.round(tileH));
+        const tctx = tile.getContext('2d');
+        drawSingle(tctx, tile.width, tile.height);
+        const pat = ctx.createPattern(tile, 'repeat');
+        if (pat) {
+          ctx.save();
+          ctx.translate(rect.left, rect.top);
+          ctx.fillStyle = pat;
+          ctx.fillRect(0, 0, rect.width, rect.height);
+          ctx.restore();
+        }
+      } else {
+        ctx.save();
+        ctx.translate(rect.left, rect.top);
+        drawSingle(ctx, rect.width, rect.height);
+        ctx.restore();
+      }
+    }
+  }
+
+  function rectsIntersect(a, b) {
+    return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+  }
+
+  function roundedPath(ctx, x, y, w, h, r) {
+    const cr = Math.max(0, Math.min(r, Math.min(w, h) * 0.5));
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(x, y, w, h, cr);
+    } else {
+      ctx.moveTo(x + cr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, cr);
+      ctx.arcTo(x + w, y + h, x, y + h, cr);
+      ctx.arcTo(x, y + h, x, y, cr);
+      ctx.arcTo(x, y, x + w, y, cr);
+      ctx.closePath();
+    }
+  }
+
+  /**
+   * 轻量 DOM 区域光栅化：只将 region 矩形内位于 skipSet 下方的背景元素绘制到 ctx
+   */
+  function paintDomRegion(ctx, region, scaleX, scaleY, skipEl, glassElements, customPainter) {
+    ctx.save();
+    ctx.setTransform(scaleX, 0, 0, scaleY, -region.left * scaleX, -region.top * scaleY);
+    ctx.clearRect(region.left, region.top, region.width, region.height);
+
+    // 兜底底色
+    const rootBg = getComputedStyle(document.documentElement).backgroundColor;
+    const bodyBg = getComputedStyle(document.body).backgroundColor;
+    ctx.fillStyle =
+      bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)' && bodyBg !== 'transparent'
+        ? bodyBg
+        : rootBg && rootBg !== 'rgba(0, 0, 0, 0)' && rootBg !== 'transparent'
+        ? rootBg
+        : '#0b101b';
+    ctx.fillRect(region.left, region.top, region.width, region.height);
+
+    if (typeof customPainter === 'function') {
+      customPainter(ctx, region);
+      ctx.restore();
+      return;
+    }
+
+    const skipNodes = new Set();
+    if (skipEl) skipNodes.add(skipEl);
+
+    const drawNode = (el, inheritedOpacity = 1) => {
+      if (!el || el.nodeType !== 1) return;
+      if (skipNodes.has(el)) return;
+      if (el.dataset && el.dataset.lgSkip === 'true') return;
+      if (el.classList && el.classList.contains('lg-host-canvas')) return;
+
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return;
+      const op = inheritedOpacity * (parseFloat(cs.opacity) || 0);
+      if (op < 0.01) return;
+
+      // 跳过所有玻璃元素自身（确保共享背景缓存只包含背后真实场景）
+      if (glassElements && glassElements.has(el)) {
+        return;
+      }
+
+      const rect = el.getBoundingClientRect();
+      // 非 contents 容器先做 AABB 剪枝（若无 overflow:visible 子元素溢出可跳过）
+      if (cs.display !== 'contents' && cs.overflow !== 'visible' && !rectsIntersect(rect, region)) {
+        return;
+      }
+
+      const visibleSelf = rect.width > 0.5 && rect.height > 0.5 && rectsIntersect(rect, region);
+      const radius = parseFloat(cs.borderTopLeftRadius) || 0;
+
+      ctx.save();
+      ctx.globalAlpha = op;
+
+      if (visibleSelf) {
+        const hasBgColor =
+          cs.backgroundColor &&
+          cs.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+          cs.backgroundColor !== 'transparent';
+        const hasBgImg = cs.backgroundImage && cs.backgroundImage !== 'none';
+
+        if (hasBgColor || hasBgImg) {
+          ctx.save();
+          if (radius > 0.5) {
+            roundedPath(ctx, rect.left, rect.top, rect.width, rect.height, radius);
+            ctx.clip();
+          }
+          if (hasBgColor) {
+            ctx.fillStyle = cs.backgroundColor;
+            ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
+          }
+          if (hasBgImg) {
+            paintBackgroundImageLayers(ctx, cs, rect);
+          }
+          ctx.restore();
+        }
+
+        // 绘制 <img> 与外部 <canvas>（如页面内的展示画布）
+        if (el.tagName === 'IMG' && el.complete && el.naturalWidth > 0) {
+          try {
+            ctx.save();
+            if (radius > 0.5) {
+              roundedPath(ctx, rect.left, rect.top, rect.width, rect.height, radius);
+              ctx.clip();
+            }
+            ctx.drawImage(el, rect.left, rect.top, rect.width, rect.height);
+            ctx.restore();
+          } catch (_) {
+            // 跨域图片忽略以防污染 WebGL 纹理
+          }
+        } else if (el.tagName === 'CANVAS' && !el.classList.contains('lg-host-canvas')) {
+          try {
+            ctx.save();
+            if (radius > 0.5) {
+              roundedPath(ctx, rect.left, rect.top, rect.width, rect.height, radius);
+              ctx.clip();
+            }
+            ctx.drawImage(el, rect.left, rect.top, rect.width, rect.height);
+            ctx.restore();
+          } catch (_) {
+            // 忽略
+          }
+        }
+      }
+
+      // 裁切 overflow:hidden 容器
+      const shouldClip =
+        visibleSelf && (cs.overflow === 'hidden' || cs.overflow === 'clip');
+      if (shouldClip) {
+        roundedPath(ctx, rect.left, rect.top, rect.width, rect.height, radius);
+        ctx.clip();
+      }
+
+      // 遍历子节点（元素 + 文本节点）
+      for (const child of el.childNodes) {
+        if (child.nodeType === 1) {
+          drawNode(child, op);
+        } else if (child.nodeType === 3) {
+          const raw = child.nodeValue;
+          if (!raw || !raw.trim()) continue;
+          const startIdx = raw.search(/\S/);
+          let endIdx = raw.length;
+          while (endIdx > startIdx && /\s/.test(raw[endIdx - 1])) endIdx--;
+          const drawText = raw.slice(startIdx, endIdx);
+          if (!drawText) continue;
+
+          const range = document.createRange();
+          range.setStart(child, startIdx);
+          range.setEnd(child, endIdx);
+          const tRect = range.getBoundingClientRect();
+          if (tRect.width < 1 || tRect.height < 1 || !rectsIntersect(tRect, region)) continue;
+
+          ctx.save();
+          ctx.globalAlpha = op;
+          ctx.fillStyle = cs.color;
+          ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          // 同步字距与词距（现代 Canvas 2D 原生支持），避免大字横向错位
+          if ('letterSpacing' in ctx && cs.letterSpacing && cs.letterSpacing !== 'normal') {
+            ctx.letterSpacing = cs.letterSpacing;
+          }
+          if ('wordSpacing' in ctx && cs.wordSpacing && cs.wordSpacing !== 'normal') {
+            ctx.wordSpacing = cs.wordSpacing;
+          }
+          // 使用真实字体度量对齐 alphabetic 基线，消除大号字体上下偏移
+          ctx.textBaseline = 'alphabetic';
+          const m = ctx.measureText(drawText);
+          const fontSizePx = parseFloat(cs.fontSize) || 16;
+          const ascent =
+            typeof m.fontBoundingBoxAscent === 'number' && m.fontBoundingBoxAscent > 0
+              ? m.fontBoundingBoxAscent
+              : fontSizePx * 0.82;
+          const descent =
+            typeof m.fontBoundingBoxDescent === 'number' && m.fontBoundingBoxDescent > 0
+              ? m.fontBoundingBoxDescent
+              : fontSizePx * 0.18;
+          const lineRects = range.getClientRects();
+          const box = lineRects.length > 0 ? lineRects[0] : tRect;
+          const baselineY = box.top + (box.height - (ascent + descent)) * 0.5 + ascent;
+          ctx.fillText(drawText, box.left, baselineY);
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+    };
+
+    // 先按层叠顺序绘制 background/fixed 背景层，再绘制常规文档流
+    const bodyChildren = Array.from(document.body.children).filter(
+      (c) => c.tagName !== 'SCRIPT' && c.tagName !== 'STYLE' && c.id !== 'liquid-glass-svg-defs'
+    );
+    bodyChildren.sort((a, b) => {
+      const za = parseInt(getComputedStyle(a).zIndex, 10) || 0;
+      const zb = parseInt(getComputedStyle(b).zIndex, 10) || 0;
+      return za - zb;
+    });
+
+    for (const child of bodyChildren) {
+      drawNode(child, 1);
+    }
+
+    ctx.restore();
+  }
+
+  /* ==========================================================================
+     全局单 WebGL2 离屏算力中心（Free at Rest 静止零开销）
+     ========================================================================== */
+
+  const PRESETS = {
+    likui: {
+      material: 'clear',
+      refraction: 38,
+      bezelWidth: 12,
+      aberration: 6.0,
+      blur: 0.0,
+      saturate: 2.2,
+      caustic: 0.35,
+      mirror: 0.38,
+      blendK: 58,
+    },
+  };
+
+  const DEFAULT_OPTS = {
+    bezelWidth: 24,
+    refraction: 20,
+    aberration: 2.2,
+    blur: 4.5,
+    saturate: 1.82,
+    magnify: 1.0,
+    caustic: 0.55,
+    mirror: 0.65,
+    cohesion: 14,
+    pad: 16,
+    customBackdropPainter: null,
+    onIdleChange: null,
+  };
+
+  function compileShader(gl, type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const msg = gl.getShaderInfoLog(s);
+      gl.deleteShader(s);
+      throw new Error(`LiquidGlassEngine shader error: ${msg}`);
+    }
+    return s;
+  }
+
+  class LiquidGlassEngine {
+    constructor(options = {}) {
+      this.options = { ...DEFAULT_OPTS, ...options };
+      this.surfaces = new Map();
+      this.glassSet = new Set();
+      this.rafId = 0;
+      this.scrollTimer = 0;
+      this.isIdle = true;
+      this.dead = false;
+      this.mode = 'webgl2-dom';
+
+      // 共享视口背景缓存（将全页固定背景层只光栅化一次，滚动时仅做 O(1) 裁切，性能提升 50 倍）
+      this.viewportCache = document.createElement('canvas');
+      this.viewportCacheCtx = this.viewportCache.getContext('2d');
+      this.viewportCacheDirty = true;
+      this.viewportCacheScale = 1;
+
+      // 物理交互控制器（果冻悬停 + 保体积 PULL 拖拽拉伸）
+      this.physics = global.LiquidPhysics
+        ? new global.LiquidPhysics.LiquidPhysicsController()
+        : null;
+      if (this.physics) {
+        this.physics.onStep((moving) => {
+          if (moving) this.wake();
+        });
+      }
+
+      // 初始化全局唯一离屏 WebGL2 上下文
+      this.glCanvas = document.createElement('canvas');
+      this.gl = this.glCanvas.getContext('webgl2', {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: false,
+        preserveDrawingBuffer: true,
+      });
+
+      if (!this.gl) {
+        this.dead = true;
+        return;
+      }
+
+      this._initGl();
+      this._bindGlobalEvents();
+    }
+
+    _initGl() {
+      const gl = this.gl;
+      const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+      const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error(`LiquidGlassEngine link error: ${gl.getProgramInfoLog(prog)}`);
+      }
+      this.prog = prog;
+      this.vao = gl.createVertexArray();
+      gl.bindVertexArray(this.vao);
+
+      const u = (name) => gl.getUniformLocation(prog, name);
+      this.locs = {
+        uBack: u('uBack'),
+        uCanvasSize: u('uCanvasSize'),
+        uBoxSize: u('uBoxSize'),
+        uRadius: u('uRadius'),
+        uPad: u('uPad'),
+        uBezel: u('uBezel'),
+        uRefraction: u('uRefraction'),
+        uAberration: u('uAberration'),
+        uBlur: u('uBlur'),
+        uSaturate: u('uSaturate'),
+        uMagnify: u('uMagnify'),
+        uCaustic: u('uCaustic'),
+        uMirror: u('uMirror'),
+        uMaterial: u('uMaterial'),
+        uTone: u('uTone'),
+        uTintColor: u('uTintColor'),
+        uPointerUv: u('uPointerUv'),
+        uHover: u('uHover'),
+        uPressUv: u('uPressUv'),
+        uGlow: u('uGlow'),
+        uNearCount: u('uNearCount'),
+        uNearBox: u('uNearBox[0]'),
+        uNearR: u('uNearR[0]'),
+        uCohesion: u('uCohesion'),
+      };
+
+      this.glCanvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        this.dead = true;
+        for (const s of this.surfaces.values()) {
+          s.el.removeAttribute('data-lg-ready');
+        }
+      });
+    }
+
+    _ensureViewportCache() {
+      const vw = Math.max(2, window.innerWidth || 1440);
+      const vh = Math.max(2, window.innerHeight || 900);
+      const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+      const cw = Math.round(vw * scale);
+      const ch = Math.round(vh * scale);
+      if (!this.viewportCacheDirty && this.viewportCache.width === cw && this.viewportCache.height === ch) {
+        return;
+      }
+      this.viewportCache.width = cw;
+      this.viewportCache.height = ch;
+      this.viewportCacheScale = scale;
+      const region = { left: 0, top: 0, right: vw, bottom: vh, width: vw, height: vh };
+      // 只光栅化一次视口底层固定背景（跳过所有玻璃元素自身），后续各卡片直接裁切复用
+      paintDomRegion(
+        this.viewportCacheCtx,
+        region,
+        cw / vw,
+        ch / vh,
+        null,
+        this.glassSet,
+        this.options.customBackdropPainter
+      );
+      this.viewportCacheDirty = false;
+    }
+
+    _bindGlobalEvents() {
+      this._onScroll = () => {
+        // 复用共享视口缓存做 O(1) 裁切，彻底告别滚动时重复 DOM 遍历卡顿
+        for (const s of this.surfaces.values()) {
+          s.backdropDirty = true;
+          s.dirty = true;
+        }
+        this.wake();
+        clearTimeout(this.scrollTimer);
+        this.scrollTimer = setTimeout(() => {
+          this.invalidateAll(true);
+        }, 120);
+      };
+
+      this._onResize = () => {
+        this.viewportCacheDirty = true;
+        this.invalidateAll(true);
+      };
+
+      window.addEventListener('scroll', this._onScroll, { passive: true, capture: true });
+      window.addEventListener('resize', this._onResize, { passive: true });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        this.ro = new ResizeObserver((entries) => {
+          for (const e of entries) {
+            const s = this.surfaces.get(e.target);
+            if (s) {
+              s.backdropDirty = true;
+              s.dirty = true;
+            }
+          }
+          this.wake();
+        });
+      }
+    }
+
+    _readSurfaceOpts(el, override = {}) {
+      const ds = el.dataset || {};
+      const presetKey =
+        ds.lgPreset || (el.classList && el.classList.contains('lg-likui') ? 'likui' : '');
+      const presetOpts = presetKey && PRESETS[presetKey] ? PRESETS[presetKey] : {};
+      const parsed = {};
+      if (ds.lgBezel !== undefined) parsed.bezelWidth = parseFloat(ds.lgBezel);
+      if (ds.lgRefraction !== undefined) parsed.refraction = parseFloat(ds.lgRefraction);
+      if (ds.lgAberration !== undefined) parsed.aberration = parseFloat(ds.lgAberration);
+      if (ds.lgBlur !== undefined) parsed.blur = parseFloat(ds.lgBlur);
+      if (ds.lgSaturate !== undefined) parsed.saturate = parseFloat(ds.lgSaturate);
+      if (ds.lgCaustic !== undefined) parsed.caustic = parseFloat(ds.lgCaustic);
+      if (ds.lgMirror !== undefined) parsed.mirror = parseFloat(ds.lgMirror);
+      if (ds.lgMaterial !== undefined) parsed.material = ds.lgMaterial;
+      return { ...this.options, ...presetOpts, ...parsed, ...override };
+    }
+
+    register(el, overrideOpts = {}) {
+      if (!el || this.surfaces.has(el)) return;
+      if (this.dead) return;
+
+      const gl = this.gl;
+      const pad = this.options.pad;
+
+      // 在玻璃元素内部插入轻量 2D Canvas 宿主（依赖 .lg-surface 的 isolation:isolate，z-index:-1 永远位于裸文本节点之下）
+      const hostCanvas = document.createElement('canvas');
+      hostCanvas.className = 'lg-host-canvas';
+      hostCanvas.setAttribute('aria-hidden', 'true');
+      hostCanvas.style.cssText = `position:absolute;inset:${-pad}px;width:calc(100% + ${pad * 2}px);height:calc(100% + ${pad * 2}px);pointer-events:none;z-index:-1;`;
+      el.insertBefore(hostCanvas, el.firstChild);
+
+      const backCanvas = document.createElement('canvas');
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+      const surface = {
+        el,
+        hostCanvas,
+        hostCtx: hostCanvas.getContext('2d'),
+        backCanvas,
+        backCtx: backCanvas.getContext('2d'),
+        texture,
+        opts: this._readSurfaceOpts(el, overrideOpts),
+        isCohesive: el.dataset.lgCohesive === 'true' || el.classList.contains('lg-btn') || el.classList.contains('lg-icon-btn'),
+        pointerUv: [0.5, 0.5],
+        hover: 0,
+        backdropDirty: true,
+        dirty: true,
+        lastKey: '',
+        physicsItem: null,
+      };
+
+      if (this.physics) {
+        surface.physicsItem = this.physics.attach(el, {
+          onStateChange: () => {
+            surface.dirty = true;
+            // 若该按钮正在拖拽，通知同组邻近按钮一起重绘以实时更新 SDF 融并桥梁
+            if (surface.isCohesive && surface.physicsItem?.dragging) {
+              for (const other of this.surfaces.values()) {
+                if (other !== surface && other.isCohesive) other.dirty = true;
+              }
+            }
+          },
+        });
+      }
+
+      const onMove = (e) => {
+        const rect = el.getBoundingClientRect();
+        surface.pointerUv = [
+          (e.clientX - rect.left + pad) / Math.max(1, rect.width + pad * 2),
+          (e.clientY - rect.top + pad) / Math.max(1, rect.height + pad * 2),
+        ];
+        surface.hover = 1;
+        surface.dirty = true;
+        this.wake();
+      };
+      const onLeave = () => {
+        surface.hover = 0;
+        surface.dirty = true;
+        this.wake();
+      };
+      el.addEventListener('pointermove', onMove, { passive: true });
+      el.addEventListener('pointerleave', onLeave, { passive: true });
+      surface.cleanupEvents = () => {
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerleave', onLeave);
+      };
+
+      this.surfaces.set(el, surface);
+      this.glassSet.add(el);
+      if (this.ro) this.ro.observe(el);
+      this.wake();
+    }
+
+    registerAll(selector = '[data-liquid-glass]') {
+      document.querySelectorAll(selector).forEach((el) => this.register(el));
+      return this;
+    }
+
+    updateGlobalOptions(next = {}) {
+      this.options = { ...this.options, ...next };
+      for (const s of this.surfaces.values()) {
+        s.opts = this._readSurfaceOpts(s.el, next);
+        s.dirty = true;
+      }
+      this.wake();
+    }
+
+    invalidateAll(repaintBackdrop = true) {
+      if (repaintBackdrop) this.viewportCacheDirty = true;
+      for (const s of this.surfaces.values()) {
+        if (global.LiquidPhysics) {
+          global.LiquidPhysics.detectBackdropTone(s.el);
+        }
+        if (repaintBackdrop) s.backdropDirty = true;
+        s.dirty = true;
+      }
+      this.wake();
+    }
+
+    wake() {
+      if (this.dead) return;
+      if (this.isIdle) {
+        this.isIdle = false;
+        if (this.options.onIdleChange) this.options.onIdleChange(false, this);
+      }
+      if (this.rafId) return;
+      this.rafId = requestAnimationFrame(() => this._frame());
+    }
+
+    _collectNearButtons(surface, rect) {
+      const nearBoxes = new Float32Array(16);
+      const nearR = new Float32Array(4);
+      let count = 0;
+      if (!surface.isCohesive) return { count, nearBoxes, nearR };
+
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const threshold = Math.max(18, this.options.cohesion * 1.8);
+
+      for (const other of this.surfaces.values()) {
+        if (other === surface || !other.isCohesive || count >= 4) continue;
+        const oRect = other.el.getBoundingClientRect();
+        // 计算两盒边缘最近间距
+        const gapX = Math.max(0, Math.max(rect.left - oRect.right, oRect.left - rect.right));
+        const gapY = Math.max(0, Math.max(rect.top - oRect.bottom, oRect.top - rect.bottom));
+        if (Math.hypot(gapX, gapY) > threshold) continue;
+
+        const ocx = oRect.left + oRect.width * 0.5;
+        const ocy = oRect.top + oRect.height * 0.5;
+        nearBoxes[count * 4 + 0] = ocx - cx;
+        nearBoxes[count * 4 + 1] = ocy - cy;
+        nearBoxes[count * 4 + 2] = oRect.width * 0.5;
+        nearBoxes[count * 4 + 3] = oRect.height * 0.5;
+        nearR[count] = parseFloat(getComputedStyle(other.el).borderTopLeftRadius) || 18;
+        count++;
+      }
+      return { count, nearBoxes, nearR };
+    }
+
+    _renderSurface(surface) {
+      const gl = this.gl;
+      const { el, opts } = surface;
+      // 自愈保护：若外部代码重写了 el.textContent 导致宿主 canvas 被移除，自动补回
+      if (!el.contains(surface.hostCanvas)) {
+        el.insertBefore(surface.hostCanvas, el.firstChild);
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+
+      // 视口外剔除，省电不绘制
+      const vh = window.innerHeight || 900;
+      const vw = window.innerWidth || 1440;
+      if (rect.bottom < -40 || rect.top > vh + 40 || rect.right < -40 || rect.left > vw + 40) {
+        surface.dirty = false;
+        return;
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pad = this.options.pad;
+      const cssW = rect.width + pad * 2;
+      const cssH = rect.height + pad * 2;
+      const devW = Math.max(2, Math.round(cssW * dpr));
+      const devH = Math.max(2, Math.round(cssH * dpr));
+
+      const cs = getComputedStyle(el);
+      const borderRadius = parseFloat(cs.borderTopLeftRadius) || 24;
+      const isLight =
+        (el.dataset.glassTone || document.documentElement.dataset.glassTheme) === 'light';
+      const material = opts.material === 'tinted' ? 0.0 : 1.0;
+
+      // 1. 仅在背景脏时重新光栅化局部 DOM 区域并上传纹理（大磨砂自动降采样加速）
+      const backScale = opts.blur >= 10 && material > 0.5 ? Math.max(0.5, dpr * 0.5) : Math.min(dpr, 1.5);
+      const bw = Math.max(16, Math.round(cssW * backScale));
+      const bh = Math.max(16, Math.round(cssH * backScale));
+
+      if (surface.backdropDirty || surface.backCanvas.width !== bw || surface.backCanvas.height !== bh) {
+        surface.backCanvas.width = bw;
+        surface.backCanvas.height = bh;
+        // 直接从共享视口缓存 O(1) 裁切对应区域（< 0.1ms），避免每块玻璃重复遍历 DOM
+        this._ensureViewportCache();
+        const vs = this.viewportCacheScale;
+        const sx = (rect.left - pad) * vs;
+        const sy = (rect.top - pad) * vs;
+        const sw = cssW * vs;
+        const sh = cssH * vs;
+        surface.backCtx.clearRect(0, 0, bw, bh);
+        surface.backCtx.drawImage(this.viewportCache, sx, sy, sw, sh, 0, 0, bw, bh);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, surface.texture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, surface.backCanvas);
+        surface.backdropDirty = false;
+        surface.lastKey = '';
+      }
+
+      const phys = surface.physicsItem;
+      const glow = phys ? phys.glow.x : 0;
+      const pressUv = phys ? [phys.anchorX, phys.anchorY] : [0.5, 0.5];
+      const { count: nearCount, nearBoxes, nearR } = this._collectNearButtons(surface, rect);
+
+      // 2. Uniform 快照去重（纳入视口坐标防滚动残留；一切未变时跳过 WebGL 绘制）
+      const key = `${Math.round(rect.left)},${Math.round(rect.top)}|${devW}|${devH}|${borderRadius.toFixed(1)}|${opts.bezelWidth}|${opts.refraction}|${opts.aberration}|${opts.blur}|${opts.saturate}|${opts.caustic}|${opts.mirror}|${material}|${isLight ? 1 : 0}|${surface.pointerUv[0].toFixed(3)},${surface.pointerUv[1].toFixed(3)}|${surface.hover}|${glow.toFixed(3)}|${nearCount}|${nearBoxes[0].toFixed(1)},${nearBoxes[1].toFixed(1)}`;
+      if (surface.lastKey === key) {
+        surface.dirty = false;
+        return;
+      }
+      surface.lastKey = key;
+
+      // 3. 扩容共享离屏 WebGL2 画布并渲染
+      if (this.glCanvas.width < devW || this.glCanvas.height < devH) {
+        this.glCanvas.width = Math.max(this.glCanvas.width, devW);
+        this.glCanvas.height = Math.max(this.glCanvas.height, devH);
+      }
+
+      gl.viewport(0, 0, devW, devH);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, 0, devW, devH);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      gl.useProgram(this.prog);
+      gl.bindVertexArray(this.vao);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, surface.texture);
+      gl.uniform1i(this.locs.uBack, 0);
+
+      gl.uniform2f(this.locs.uCanvasSize, cssW, cssH);
+      gl.uniform2f(this.locs.uBoxSize, rect.width, rect.height);
+      gl.uniform1f(this.locs.uRadius, borderRadius);
+      gl.uniform1f(this.locs.uPad, pad);
+
+      gl.uniform1f(this.locs.uBezel, opts.bezelWidth);
+      gl.uniform1f(this.locs.uRefraction, opts.refraction);
+      gl.uniform1f(this.locs.uAberration, opts.aberration);
+      gl.uniform1f(this.locs.uBlur, opts.blur);
+      gl.uniform1f(this.locs.uSaturate, opts.saturate);
+      gl.uniform1f(this.locs.uMagnify, opts.magnify);
+      gl.uniform1f(this.locs.uCaustic, opts.caustic);
+      gl.uniform1f(this.locs.uMirror, opts.mirror);
+
+      gl.uniform1f(this.locs.uMaterial, material);
+      gl.uniform1f(this.locs.uTone, isLight ? 1.0 : 0.0);
+
+      // 根据明暗主题与材质自动匹配玻璃介质叠色
+      if (material < 0.5) {
+        // tinted 着色材质
+        if (isLight) gl.uniform4f(this.locs.uTintColor, 0.94, 0.96, 1.0, 0.72);
+        else gl.uniform4f(this.locs.uTintColor, 0.12, 0.16, 0.24, 0.62);
+      } else {
+        // clear 透明折射材质
+        const isFrosted = el.classList.contains('lg-frosted');
+        if (isLight) {
+          gl.uniform4f(this.locs.uTintColor, 1.0, 1.0, 1.0, isFrosted ? 0.42 : 0.20);
+        } else {
+          gl.uniform4f(this.locs.uTintColor, 0.92, 0.96, 1.0, isFrosted ? 0.18 : 0.065);
+        }
+      }
+
+      gl.uniform2f(this.locs.uPointerUv, surface.pointerUv[0], surface.pointerUv[1]);
+      gl.uniform1f(this.locs.uHover, surface.hover);
+      gl.uniform2f(this.locs.uPressUv, pressUv[0], pressUv[1]);
+      gl.uniform1f(this.locs.uGlow, glow);
+
+      gl.uniform1i(this.locs.uNearCount, nearCount);
+      gl.uniform4fv(this.locs.uNearBox, nearBoxes);
+      gl.uniform1fv(this.locs.uNearR, nearR);
+      gl.uniform1f(this.locs.uCohesion, this.options.cohesion);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
+
+      // 4. 将离屏 WebGL2 结果回拷至组件自己的 2D Canvas（Y 翻转补偿 glCanvas 底部对齐）
+      if (surface.hostCanvas.width !== devW || surface.hostCanvas.height !== devH) {
+        surface.hostCanvas.width = devW;
+        surface.hostCanvas.height = devH;
+      }
+      surface.hostCtx.clearRect(0, 0, devW, devH);
+      const srcY = this.glCanvas.height - devH;
+      surface.hostCtx.drawImage(this.glCanvas, 0, srcY, devW, devH, 0, 0, devW, devH);
+
+      el.setAttribute('data-lg-ready', 'true');
+      surface.dirty = false;
+    }
+
+    _frame() {
+      this.rafId = 0;
+      if (this.dead) return;
+
+      let stillDirty = false;
+      for (const s of this.surfaces.values()) {
+        if (s.dirty || s.backdropDirty) {
+          this._renderSurface(s);
+        }
+        if (s.dirty || s.backdropDirty) stillDirty = true;
+      }
+
+      const physicsMoving = this.physics && this.physics.rafId !== 0;
+      if (stillDirty || physicsMoving) {
+        this.rafId = requestAnimationFrame(() => this._frame());
+      } else {
+        // 静止零开销：全部收敛后彻底停帧
+        this.isIdle = true;
+        if (this.options.onIdleChange) this.options.onIdleChange(true, this);
+      }
+    }
+
+    destroy() {
+      cancelAnimationFrame(this.rafId);
+      clearTimeout(this.scrollTimer);
+      window.removeEventListener('scroll', this._onScroll, { capture: true });
+      window.removeEventListener('resize', this._onResize);
+      if (this.ro) this.ro.disconnect();
+      for (const s of this.surfaces.values()) {
+        s.cleanupEvents();
+        if (this.physics) this.physics.detach(s.el);
+        s.hostCanvas.remove();
+        s.el.removeAttribute('data-lg-ready');
+        if (this.gl) this.gl.deleteTexture(s.texture);
+      }
+      this.surfaces.clear();
+      this.glassSet.clear();
+    }
+  }
+
+  function createLiquidGlassEngine(options = {}) {
+    const engine = new LiquidGlassEngine(options);
+    if (!engine.dead) {
+      engine.registerAll();
+    }
+    return engine;
+  }
+
+  /**
+   * 跨浏览器智能工厂（v2.1 推荐主入口）：
+   * - Chromium（支持原生 GPU 合成器 backdrop-filter: url(#...)）优先走 120Hz 硬件合成器零延迟真折射（0 错位、0 滚动卡顿）；
+   * - Safari / Firefox 自动切换为单 WebGL2 共享缓存真折射引擎；
+   * - 支持显式指定 { engine: 'compositor' | 'webgl' } 覆盖默认路由。
+   */
+  function createAdaptiveLiquidGlass(options = {}) {
+    const prefer = options.engine || 'auto';
+    const hasCompositor =
+      typeof global.supportsSvgBackdropFilter === 'function' &&
+      global.supportsSvgBackdropFilter() &&
+      typeof global.initLiquidGlass === 'function';
+
+    if (prefer === 'compositor' || (prefer === 'auto' && hasCompositor)) {
+      return global.initLiquidGlass(options);
+    }
+    return createLiquidGlassEngine(options);
+  }
+
+  global.LiquidGlassEngine = LiquidGlassEngine;
+  global.LiquidGlassPresets = { ...(global.LiquidGlassPresets || {}), ...PRESETS };
+  global.createLiquidGlassEngine = createLiquidGlassEngine;
+  global.createAdaptiveLiquidGlass = createAdaptiveLiquidGlass;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+(function (global) {
+  'use strict';
+
+  const VERT_SRC = `#version 300 es
+  precision highp float;
+  const vec2 POS[3] = vec2[3](
+    vec2(-1.0, -1.0),
+    vec2( 3.0, -1.0),
+    vec2(-1.0,  3.0)
+  );
+  out vec2 vUv;
+  void main() {
+    vec2 p = POS[gl_VertexID];
+    vUv = p * 0.5 + 0.5;
+    gl_Position = vec4(p, 0.0, 1.0);
+  }`;
+
+  const FRAG_SRC = `#version 300 es
+  precision highp float;
+
+  in vec2 vUv;
+  out vec4 fragColor;
+
+  uniform vec2 uResolution;
+  uniform float uTime;
+  uniform vec2 uDropPos;        // 可拖拽液滴中心（像素坐标）
+  uniform float uDropRadius;    // 可拖拽液滴半径 (px)
+  uniform vec2 uPanelCenter;    // 主液态胶囊中心 (px)
+  uniform vec2 uPanelHalfSize;  // 主液态胶囊半宽高 (px)
+  uniform float uPanelRadius;   // 主液态胶囊圆角 (px)
+  uniform float uBlendK;        // Smooth-Min 液态融合系数 (px)
+
+  uniform float uBezel;         // 边缘折射倒角宽度 (px)
+  uniform float uRefraction;    // 折射强度
+  uniform float uAberration;    // RGB 色散强度
+  uniform float uBlur;          // 中心微模糊半径 (px)
+  uniform float uSaturate;      // 通透色彩饱和度
+  uniform float uCaustic;       // 底部暖色焦散强度
+  uniform float uMirror;        // 周围环境反光强度
+  uniform float uGlow;          // 按压内散射强度
+  uniform vec2 uPressUv;        // 按压点 (0..1)
+  uniform int uBgMode;          // 0=极光流体 1=暖阳渐变 2=浅色晨光 3=光学网格
+
+  const float GOLDEN_ANGLE = 2.39996323;
+
+  float sdRoundedBox(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + vec2(r);
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+  }
+
+  float sdCircle(vec2 p, float r) {
+    return length(p) - r;
+  }
+
+  float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+  }
+
+  float sceneSDF(vec2 px) {
+    float panel = sdRoundedBox(px - uPanelCenter, uPanelHalfSize, uPanelRadius);
+    float dropA = sdCircle(px - uDropPos, uDropRadius);
+    vec2 satPos = uPanelCenter + vec2(
+      uPanelHalfSize.x * 0.72 + sin(uTime * 0.85) * 18.0,
+      -uPanelHalfSize.y * 0.92 + cos(uTime * 0.7) * 14.0
+    );
+    float dropB = sdCircle(px - satPos, uDropRadius * 0.56);
+    float merged = smin(panel, dropA, uBlendK);
+    return smin(merged, dropB, uBlendK * 0.72);
+  }
+
+  vec2 calcNormal(vec2 px) {
+    const float e = 1.1;
+    float gx = sceneSDF(px + vec2(e, 0.0)) - sceneSDF(px - vec2(e, 0.0));
+    float gy = sceneSDF(px + vec2(0.0, e)) - sceneSDF(px - vec2(0.0, e));
+    float len = length(vec2(gx, gy));
+    return len > 1e-4 ? vec2(gx, gy) / len : vec2(0.0);
+  }
+
+  vec3 sampleBackground(vec2 uv) {
+    vec2 p = uv * 2.0 - 1.0;
+    p.x *= uResolution.x / max(uResolution.y, 1.0);
+
+    if (uBgMode == 3) {
+      vec2 gridUv = uv * vec2(uResolution.x / 32.0, uResolution.y / 32.0);
+      vec2 f = abs(fract(gridUv - 0.5) - 0.5) / fwidth(gridUv);
+      float line = 1.0 - min(min(f.x, f.y), 1.0);
+      vec3 base = mix(vec3(0.07, 0.09, 0.13), vec3(0.11, 0.14, 0.20), uv.y);
+      float orb1 = smoothstep(0.65, 0.0, length(p - vec2(-0.55, 0.25)));
+      float orb2 = smoothstep(0.60, 0.0, length(p - vec2(0.55, -0.20)));
+      float orb3 = smoothstep(0.45, 0.0, length(p - vec2(0.05, 0.45)));
+      base += vec3(0.10, 0.56, 0.96) * orb1 * 0.85;
+      base += vec3(0.98, 0.34, 0.48) * orb2 * 0.85;
+      base += vec3(0.18, 0.86, 0.68) * orb3 * 0.65;
+      base = mix(base, vec3(0.88, 0.93, 1.0), line * 0.28);
+      float stripe = smoothstep(0.015, 0.0, abs(fract((p.x + p.y) * 2.8) - 0.5) - 0.06);
+      return base + vec3(0.14) * stripe * 0.35;
+    }
+
+    if (uBgMode == 2) {
+      vec3 sky = mix(vec3(0.85, 0.92, 0.99), vec3(0.97, 0.94, 0.90), uv.y);
+      float c1 = smoothstep(0.9, 0.0, length(p - vec2(-0.45 + sin(uTime * 0.25) * 0.12, 0.3)));
+      float c2 = smoothstep(0.85, 0.0, length(p - vec2(0.52, -0.25 + cos(uTime * 0.2) * 0.1)));
+      float c3 = smoothstep(0.65, 0.0, length(p - vec2(0.1, -0.55)));
+      sky = mix(sky, vec3(0.24, 0.64, 0.98), c1 * 0.62);
+      sky = mix(sky, vec3(0.98, 0.52, 0.42), c2 * 0.55);
+      sky = mix(sky, vec3(0.32, 0.82, 0.66), c3 * 0.45);
+      float wave = sin(p.x * 14.0 + sin(p.y * 5.0 + uTime * 0.4) * 1.4) * 0.5 + 0.5;
+      sky = mix(sky, sky * 0.86, smoothstep(0.75, 0.95, wave) * 0.28);
+      return sky;
+    }
+
+    if (uBgMode == 1) {
+      vec3 bg = mix(vec3(0.09, 0.06, 0.12), vec3(0.24, 0.10, 0.14), uv.y);
+      float s1 = smoothstep(0.85, 0.0, length(p - vec2(-0.38, 0.18 + sin(uTime * 0.25) * 0.08)));
+      float s2 = smoothstep(0.80, 0.0, length(p - vec2(0.42, -0.18)));
+      float s3 = smoothstep(0.65, 0.0, length(p - vec2(0.05, 0.42)));
+      bg += vec3(0.98, 0.44, 0.18) * s1 * 0.95;
+      bg += vec3(0.95, 0.22, 0.52) * s2 * 0.78;
+      bg += vec3(0.99, 0.78, 0.34) * s3 * 0.62;
+      float ribbon = smoothstep(0.18, 0.0, abs(p.y - sin(p.x * 3.4 + uTime * 0.35) * 0.26));
+      bg += vec3(1.0, 0.86, 0.68) * ribbon * 0.25;
+      return bg;
+    }
+
+    vec3 bg = mix(vec3(0.04, 0.06, 0.11), vec3(0.07, 0.11, 0.20), uv.y);
+    float a1 = smoothstep(0.95, 0.0, length(p - vec2(-0.48 + sin(uTime * 0.22) * 0.12, 0.22)));
+    float a2 = smoothstep(0.85, 0.0, length(p - vec2(0.48, -0.22 + cos(uTime * 0.28) * 0.1)));
+    float a3 = smoothstep(0.70, 0.0, length(p - vec2(0.0, -0.45)));
+    bg += vec3(0.08, 0.52, 0.98) * a1 * 0.92;
+    bg += vec3(0.08, 0.84, 0.72) * a2 * 0.76;
+    bg += vec3(0.92, 0.30, 0.54) * a3 * 0.55;
+    float bands = sin(p.x * 11.0 - p.y * 6.0 + uTime * 0.3) * 0.5 + 0.5;
+    bg += vec3(0.16, 0.42, 0.75) * smoothstep(0.62, 0.95, bands) * 0.24;
+    return bg;
+  }
+
+  // 24 点黄金角螺旋高斯磨砂（更柔和、无网格条纹）
+  vec3 sampleBlurredBg(vec2 uv, float radiusPx) {
+    if (radiusPx <= 0.3) return sampleBackground(uv);
+    vec2 invRes = 1.0 / max(uResolution, vec2(1.0));
+    vec3 sum = sampleBackground(uv) * 0.15;
+    float wSum = 0.15;
+    float maxR = radiusPx * 2.1;
+    for (int i = 1; i <= 24; i++) {
+      float fi = float(i);
+      float frac = fi / 24.0;
+      float r = sqrt(frac) * maxR;
+      float a = fi * GOLDEN_ANGLE;
+      float w = exp(-2.2 * frac);
+      sum += sampleBackground(uv + vec2(cos(a), sin(a)) * r * invRes) * w;
+      wSum += w;
+    }
+    return sum / wSum;
+  }
+
+  vec3 adjustSaturation(vec3 c, float sat) {
+    float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return mix(vec3(luma), c, sat);
+  }
+
+  void main() {
+    vec2 px = vUv * uResolution;
+    float d = sceneSDF(px);
+    vec3 bgColor = sampleBackground(vUv);
+
+    if (d > 0.0) {
+      float shadowD = sceneSDF(px - vec2(0.0, -10.0));
+      float shadow = exp(-max(shadowD, 0.0) * 0.055) * (uBgMode == 2 ? 0.16 : 0.38);
+      float tightShadow = exp(-d * 0.22) * (uBgMode == 2 ? 0.08 : 0.22);
+      fragColor = vec4(bgColor * (1.0 - shadow - tightShadow), 1.0);
+      return;
+    }
+
+    float depth = -d;
+    float t = clamp(depth / max(uBezel, 1.0), 0.0, 1.0);
+    vec2 n = calcNormal(px);
+
+    float inv = 1.0 - t;
+    float slope = (inv * inv * inv) / pow(max(0.0005, 1.0 - inv * inv * inv * inv), 0.75);
+    slope = min(slope, 3.0);
+
+    // 中心凸透镜微放大 + 边缘强弯曲折射
+    float u = pow(t, 1.0 / 1.35);
+    float h = sqrt(max(0.0, 1.0 - (1.0 - u) * (1.0 - u)));
+    vec2 centerMag = -(px - uPanelCenter) * (0.025 * h);
+    vec2 offsetPx = centerMag - n * slope * uRefraction * 1.15;
+    vec2 dispUv = offsetPx / uResolution;
+    vec2 dispStep = (-n * slope * uAberration * 0.65) / uResolution;
+
+    float localBlur = uBlur * mix(0.65, 1.25, 1.0 - t);
+
+    float rCh = sampleBlurredBg(vUv + dispUv + dispStep, localBlur).r;
+    float gCh = sampleBlurredBg(vUv + dispUv, localBlur).g;
+    float bCh = sampleBlurredBg(vUv + dispUv - dispStep, localBlur).b;
+    vec3 refracted = adjustSaturation(vec3(rCh, gCh, bCh), uSaturate);
+
+    // 边缘环境彩色反光（MIRROR）
+    if (uMirror > 0.01 && t < 0.72) {
+      float look = 36.0;
+      vec2 invRes = 1.0 / uResolution;
+      vec3 seen =
+        sampleBackground(vUv + n * (look * 0.4) * invRes) * 0.25 +
+        sampleBackground(vUv + n * (look * 0.7) * invRes) * 0.35 +
+        sampleBackground(vUv + n * (look * 1.0) * invRes) * 0.40;
+      vec3 envDiff = max(vec3(0.0), seen - bgColor * 0.65);
+      float band = pow(1.0 - clamp(t / 0.72, 0.0, 1.0), 2.4);
+      refracted += envDiff * band * uMirror * 0.38;
+    }
+
+    vec3 tint = uBgMode == 2 ? vec3(1.0) : vec3(0.92, 0.96, 1.0);
+    float tintStrength = uBgMode == 2 ? 0.22 : 0.07;
+    vec3 glass = mix(refracted, tint, tintStrength);
+
+    // 菲涅尔迎光/背光边缘高光
+    vec2 lightDir = normalize(vec2(-0.62, 0.78));
+    float ndotl = dot(n, lightDir);
+    float rim = pow(clamp(1.0 - t, 0.0, 1.0), 4.2);
+    float sharpEdge = smoothstep(2.6, 0.0, depth);
+    float specPrimary = pow(max(0.0, ndotl), 2.2) * (rim * 0.68 + sharpEdge * 0.74);
+    float specBack = pow(max(0.0, -ndotl), 3.0) * (rim * 0.28 + sharpEdge * 0.34);
+    float fresnelBase = sharpEdge * 0.18 + rim * 0.08;
+    glass += vec3(1.0) * (specPrimary + specBack + fresnelBase) * (uBgMode == 2 ? 0.92 : 0.78);
+
+    // 底部暖色焦散（Caustic，WebGL 坐标系 Y 向上，底部法线指向 -Y）
+    if (uCaustic > 0.01) {
+      float downFactor = pow(max(0.0, -n.y), 2.2);
+      float cBand = smoothstep(0.65, 0.0, t);
+      glass += vec3(1.0, 0.93, 0.85) * downFactor * cBand * uCaustic * 0.28;
+    }
+
+    // 按压内散射发光（GLOW）
+    if (uGlow > 0.005) {
+      float gDist = length((vUv - uPressUv) * vec2(uResolution.x / max(1.0, uResolution.y), 1.0));
+      float gMask = exp(-gDist * gDist * 4.5) * uGlow;
+      float luma = max(0.04, dot(glass, vec3(0.2126, 0.7152, 0.0722)));
+      float boosted = pow(luma, 1.0 / (1.0 + gMask * 0.95));
+      glass = mix(glass, glass * (boosted / luma) + vec3(0.07 * gMask), clamp(gMask, 0.0, 1.0));
+    }
+
+    float aa = smoothstep(0.0, 1.5, depth);
+    fragColor = vec4(mix(bgColor, clamp(glass, 0.0, 1.0), aa), 1.0);
+  }`;
+
+  function compileShader(gl, type, src) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, src);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const err = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error(`LiquidGlass WebGL2 shader compile failed: ${err}`);
+    }
+    return shader;
+  }
+
+  function createLiquidGlassStage(canvas, initialParams = {}) {
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    if (!gl) return null;
+
+    const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error(`LiquidGlass WebGL2 program link failed: ${gl.getProgramInfoLog(prog)}`);
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    const locs = {
+      uResolution: gl.getUniformLocation(prog, 'uResolution'),
+      uTime: gl.getUniformLocation(prog, 'uTime'),
+      uDropPos: gl.getUniformLocation(prog, 'uDropPos'),
+      uDropRadius: gl.getUniformLocation(prog, 'uDropRadius'),
+      uPanelCenter: gl.getUniformLocation(prog, 'uPanelCenter'),
+      uPanelHalfSize: gl.getUniformLocation(prog, 'uPanelHalfSize'),
+      uPanelRadius: gl.getUniformLocation(prog, 'uPanelRadius'),
+      uBlendK: gl.getUniformLocation(prog, 'uBlendK'),
+      uBezel: gl.getUniformLocation(prog, 'uBezel'),
+      uRefraction: gl.getUniformLocation(prog, 'uRefraction'),
+      uAberration: gl.getUniformLocation(prog, 'uAberration'),
+      uBlur: gl.getUniformLocation(prog, 'uBlur'),
+      uSaturate: gl.getUniformLocation(prog, 'uSaturate'),
+      uCaustic: gl.getUniformLocation(prog, 'uCaustic'),
+      uMirror: gl.getUniformLocation(prog, 'uMirror'),
+      uGlow: gl.getUniformLocation(prog, 'uGlow'),
+      uPressUv: gl.getUniformLocation(prog, 'uPressUv'),
+      uBgMode: gl.getUniformLocation(prog, 'uBgMode'),
+    };
+
+    const params = {
+      bezel: 26,
+      refraction: 20,
+      aberration: 2.2,
+      blur: 3.5,
+      saturate: 1.82,
+      caustic: 0.55,
+      mirror: 0.65,
+      blendK: 42,
+      bgMode: 0,
+      autoOrbit: true,
+      ...initialParams,
+    };
+
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let width = 0;
+    let height = 0;
+    let dragging = false;
+    let hasInteracted = false;
+    let inViewport = true;
+    let glow = 0;
+    let pressUv = [0.5, 0.5];
+
+    const dropTarget = { x: 0.28, y: 0.66 };
+    const dropCurrent = { x: 0.28, y: 0.66 };
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(2, Math.round(rect.width * dpr));
+      height = Math.max(2, Math.round(rect.height * dpr));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      gl.viewport(0, 0, width, height);
+    }
+
+    function updateDropFromPointer(e) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = Math.max(0.08, Math.min(0.92, (e.clientX - rect.left) / rect.width));
+      const ny = Math.max(0.1, Math.min(0.9, 1 - (e.clientY - rect.top) / rect.height));
+      dropTarget.x = nx;
+      dropTarget.y = ny;
+      pressUv = [nx, ny];
+      hasInteracted = true;
+    }
+
+    const onDown = (e) => {
+      dragging = true;
+      canvas.setPointerCapture(e.pointerId);
+      updateDropFromPointer(e);
+      wake();
+    };
+    const onMove = (e) => {
+      if (dragging) {
+        updateDropFromPointer(e);
+        wake();
+      }
+    };
+    const onUp = (e) => {
+      dragging = false;
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      wake();
+    };
+
+    canvas.style.touchAction = 'none';
+    canvas.style.cursor = 'grab';
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
+
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { resize(); wake(); }) : null;
+    if (ro) ro.observe(canvas);
+
+    // 离屏自动休眠，节省电量与 GPU
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          inViewport = entries[0]?.isIntersecting !== false;
+          if (inViewport) wake();
+        }, { threshold: 0.02 })
+      : null;
+    if (io) io.observe(canvas);
+
+    resize();
+
+    let rafId = 0;
+    const startMs = performance.now();
+
+    function wake() {
+      if (rafId || !inViewport) return;
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function frame(now) {
+      rafId = 0;
+      if (!inViewport) return;
+
+      const t = (now - startMs) * 0.001;
+      const shouldOrbit = params.autoOrbit && !hasInteracted;
+      if (shouldOrbit) {
+        dropTarget.x = 0.5 + Math.cos(t * 0.72) * 0.25;
+        dropTarget.y = 0.5 + Math.sin(t * 0.96) * 0.20;
+      }
+
+      dropCurrent.x += (dropTarget.x - dropCurrent.x) * 0.14;
+      dropCurrent.y += (dropTarget.y - dropCurrent.y) * 0.14;
+
+      const targetGlow = dragging ? 1.0 : 0.0;
+      glow += (targetGlow - glow) * 0.18;
+
+      const minDim = Math.min(width, height);
+      const panelW = Math.min(width * 0.28, 170 * dpr);
+      const panelH = Math.min(height * 0.20, 74 * dpr);
+
+      gl.useProgram(prog);
+      gl.bindVertexArray(vao);
+
+      gl.uniform2f(locs.uResolution, width, height);
+      gl.uniform1f(locs.uTime, t);
+      gl.uniform2f(locs.uDropPos, dropCurrent.x * width, dropCurrent.y * height);
+      gl.uniform1f(locs.uDropRadius, Math.max(32 * dpr, minDim * 0.14));
+      gl.uniform2f(locs.uPanelCenter, width * 0.52, height * 0.5);
+      gl.uniform2f(locs.uPanelHalfSize, panelW, panelH);
+      gl.uniform1f(locs.uPanelRadius, Math.min(panelH, 40 * dpr));
+      gl.uniform1f(locs.uBlendK, params.blendK * dpr);
+
+      gl.uniform1f(locs.uBezel, params.bezel * dpr);
+      gl.uniform1f(locs.uRefraction, params.refraction * dpr);
+      gl.uniform1f(locs.uAberration, params.aberration * dpr);
+      gl.uniform1f(locs.uBlur, params.blur * dpr);
+      gl.uniform1f(locs.uSaturate, params.saturate);
+      gl.uniform1f(locs.uCaustic, params.caustic);
+      gl.uniform1f(locs.uMirror, params.mirror);
+      gl.uniform1f(locs.uGlow, glow);
+      gl.uniform2f(locs.uPressUv, pressUv[0], pressUv[1]);
+      gl.uniform1i(locs.uBgMode, params.bgMode);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // 只要在自动演示或拖拽/阻尼未收敛时继续渲染；用户拖动松手停稳后也可随时节能
+      const moving =
+        shouldOrbit ||
+        dragging ||
+        Math.hypot(dropTarget.x - dropCurrent.x, dropTarget.y - dropCurrent.y) > 0.0008 ||
+        Math.abs(targetGlow - glow) > 0.005;
+      if (moving) {
+        rafId = requestAnimationFrame(frame);
+      }
+    }
+
+    wake();
+
+    return {
+      setParams(next) {
+        Object.assign(params, next);
+        wake();
+      },
+      destroy() {
+        cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (io) io.disconnect();
+        canvas.removeEventListener('pointerdown', onDown);
+        canvas.removeEventListener('pointermove', onMove);
+        canvas.removeEventListener('pointerup', onUp);
+        canvas.removeEventListener('pointercancel', onUp);
+        gl.deleteVertexArray(vao);
+        gl.deleteProgram(prog);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+      },
+    };
+  }
+
+  global.createLiquidGlassStage = createLiquidGlassStage;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+    // 智能引擎路由：自动选择最优渲染通路并在后台静默休眠，不暴露多余状态 UI
+    const domEngine = createAdaptiveLiquidGlass({
+      engine: 'auto',
+      bezelWidth: 24,
+      refraction: 20,
+      aberration: 2.2,
+      blur: 4.5,
+      saturate: 1.82,
+      caustic: 0.60,
+      mirror: 0.65,
+      cohesion: 14,
+    });
+
+    const stage = createLiquidGlassStage(document.getElementById('liquid-stage'), {
+      bezel: 24,
+      refraction: 20,
+      aberration: 2.2,
+      blur: 3.5,
+      saturate: 1.82,
+      caustic: 0.60,
+      mirror: 0.65,
+      blendK: 42,
+      bgMode: 0,
+    });
+
+    // 切换背景场景与明暗主题，并刷新所有 DOM 折射纹理
+    const sceneBg = document.getElementById('scene-bg');
+    document.querySelectorAll('#bg-switcher .lg-segmented-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#bg-switcher .lg-segmented-item').forEach((b) =>
+          b.classList.remove('is-active')
+        );
+        btn.classList.add('is-active');
+        sceneBg.dataset.bg = btn.dataset.bgVal;
+        document.documentElement.dataset.glassTheme = btn.dataset.theme;
+        if (stage) stage.setParams({ bgMode: Number(btn.dataset.mode) });
+        // 等待背景样式生效后重新光栅化背景纹理与自动亮度反色
+        requestAnimationFrame(() => domEngine.invalidateAll(true));
+      });
+    });
+
+    // 切换全局交互节奏（default / quick）
+    let quickMode = false;
+    const tempoBtn = document.getElementById('btn-tempo');
+    const tempoLabel = document.getElementById('tempo-label');
+    tempoBtn.addEventListener('click', () => {
+      quickMode = !quickMode;
+      LiquidPhysics.setGlassTempo(quickMode ? 'quick' : 'default');
+      tempoLabel.textContent = quickMode ? 'Tinted 材质 · 节奏：极速' : 'Tinted 材质 · 节奏：标准';
+      domEngine.invalidateAll(false);
+    });
+
+    // 光学参数滑块同步
+    const sliders = {
+      refraction: document.getElementById('r-refraction'),
+      bezel: document.getElementById('r-bezel'),
+      aberration: document.getElementById('r-aberration'),
+      blur: document.getElementById('r-blur'),
+      saturate: document.getElementById('r-saturate'),
+      caustic: document.getElementById('r-caustic'),
+      blend: document.getElementById('r-blend'),
+    };
+
+    function syncParams() {
+      const refraction = parseFloat(sliders.refraction.value);
+      const bezel = parseFloat(sliders.bezel.value);
+      const aberration = parseFloat(sliders.aberration.value);
+      const blur = parseFloat(sliders.blur.value);
+      const saturate = parseFloat(sliders.saturate.value);
+      const caustic = parseFloat(sliders.caustic.value);
+      const blendK = parseFloat(sliders.blend.value);
+
+      document.getElementById('o-refraction').textContent = refraction.toFixed(0);
+      document.getElementById('o-bezel').textContent = bezel.toFixed(0);
+      document.getElementById('o-aberration').textContent = aberration.toFixed(1);
+      document.getElementById('o-blur').textContent = blur.toFixed(1);
+      document.getElementById('o-saturate').textContent = saturate.toFixed(2);
+      document.getElementById('o-caustic').textContent = caustic.toFixed(2);
+      document.getElementById('o-blend').textContent = blendK.toFixed(0);
+
+      document.documentElement.style.setProperty('--lg-blur', `${blur}px`);
+      document.documentElement.style.setProperty('--lg-saturate', String(saturate));
+
+      domEngine.updateGlobalOptions({
+        refraction,
+        bezelWidth: bezel,
+        aberration,
+        blur,
+        saturate,
+        caustic,
+        mirror: Math.min(1.1, caustic * 1.08),
+      });
+
+      if (stage) {
+        stage.setParams({
+          refraction,
+          bezel,
+          aberration,
+          blur: blur <= 0 ? 0 : Math.max(0.5, blur * 0.8),
+          saturate,
+          caustic,
+          mirror: Math.min(1.1, caustic * 1.08),
+          blendK,
+        });
+      }
+    }
+
+    Object.values(sliders).forEach((el) => el.addEventListener('input', syncParams));
+
+    function applyPreset(p) {
+      sliders.refraction.value = p.refraction;
+      sliders.bezel.value = p.bezel;
+      sliders.aberration.value = p.aberration;
+      sliders.blur.value = p.blur;
+      sliders.saturate.value = p.saturate;
+      sliders.caustic.value = p.caustic;
+      sliders.blend.value = p.blend;
+      syncParams();
+    }
+
+    document.getElementById('preset-clear').addEventListener('click', () =>
+      applyPreset({ refraction: 20, bezel: 24, aberration: 2.2, blur: 4.5, saturate: 1.85, caustic: 0.6, blend: 42 })
+    );
+    document.getElementById('preset-droplet').addEventListener('click', () =>
+      applyPreset({ refraction: 32, bezel: 30, aberration: 3.6, blur: 2.0, saturate: 2.05, caustic: 0.85, blend: 58 })
+    );
+    document.getElementById('preset-soft').addEventListener('click', () =>
+      applyPreset({ refraction: 12, bezel: 18, aberration: 1.0, blur: 10.5, saturate: 1.55, caustic: 0.25, blend: 26 })
+    );
+    document.getElementById('preset-likui').addEventListener('click', () =>
+      applyPreset({ refraction: 38, bezel: 12, aberration: 6.0, blur: 0.0, saturate: 2.20, caustic: 0.35, blend: 58 })
+    );
+
+    const copyBtn = document.getElementById('btn-copy-params');
+    copyBtn.addEventListener('click', () => {
+      const summary = JSON.stringify({
+        theme: document.documentElement.dataset.glassTheme,
+        refraction: Number(sliders.refraction.value),
+        bezelWidth: Number(sliders.bezel.value),
+        aberration: Number(sliders.aberration.value),
+        blur: Number(sliders.blur.value),
+        saturate: Number(sliders.saturate.value),
+        caustic: Number(sliders.caustic.value),
+        blendK: Number(sliders.blend.value),
+      }, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(summary).catch(() => {});
+      }
+      const orig = copyBtn.textContent;
+      copyBtn.textContent = '已复制参数';
+      setTimeout(() => { copyBtn.textContent = orig; }, 1600);
+    });
+
+    document.getElementById('btn-reset-params').addEventListener('click', () => {
+      applyPreset({ refraction: 20, bezel: 24, aberration: 2.2, blur: 4.5, saturate: 1.82, caustic: 0.60, blend: 42 });
+    });
+  </script>
+</body>
+</html>

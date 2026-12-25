@@ -1,0 +1,825 @@
+<!--
+  @Author: 孙士杰 <static_ssj@outlook.com>
+  @Date: 2026-12-21 14:41:02 +08:00
+  @Description: 苹果液态玻璃（Liquid Glass Web v2.0）跨浏览器单 WebGL2 引擎与液态物理交互预览台
+  Copyright (c) 2026 杭州栖界科技有限公司. All rights reserved.
+-->
+<!DOCTYPE html>
+<html lang="zh-CN" data-glass-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liquid Glass Web v2.0 — 跨浏览器液态玻璃光学预览台</title>
+  <link rel="stylesheet" href="../templates/liquid-glass.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      color: var(--lg-text);
+      overflow-x: hidden;
+    }
+
+    /* 背景光场层：支持 4 种场景实时切换并被 WebGL2 DOM 光栅化器完整捕获 */
+    .scene-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      transition: background 0.45s ease;
+      background:
+        radial-gradient(62% 58% at 18% 22%, rgba(28, 134, 255, 0.72), transparent 64%),
+        radial-gradient(54% 52% at 84% 26%, rgba(18, 206, 174, 0.62), transparent 62%),
+        radial-gradient(60% 60% at 62% 84%, rgba(238, 72, 132, 0.58), transparent 64%),
+        radial-gradient(42% 40% at 24% 82%, rgba(92, 118, 255, 0.52), transparent 60%),
+        linear-gradient(160deg, #070b14 0%, #0d1628 52%, #090e1a 100%);
+    }
+
+    .scene-bg[data-bg="sunset"] {
+      background:
+        radial-gradient(56% 52% at 22% 24%, rgba(255, 118, 46, 0.85), transparent 62%),
+        radial-gradient(50% 48% at 80% 30%, rgba(242, 58, 128, 0.74), transparent 62%),
+        radial-gradient(56% 56% at 46% 78%, rgba(255, 198, 78, 0.64), transparent 62%),
+        linear-gradient(160deg, #160c18 0%, #2a111d 54%, #130910 100%);
+    }
+
+    .scene-bg[data-bg="light"] {
+      background:
+        radial-gradient(55% 50% at 18% 18%, rgba(72, 168, 255, 0.58), transparent 60%),
+        radial-gradient(52% 48% at 82% 28%, rgba(255, 136, 108, 0.52), transparent 58%),
+        radial-gradient(56% 52% at 50% 88%, rgba(78, 212, 172, 0.48), transparent 62%),
+        linear-gradient(165deg, #e7f0fb 0%, #f5f1ec 52%, #e6eef7 100%);
+    }
+
+    .scene-bg[data-bg="grid"] {
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+        radial-gradient(46% 46% at 22% 30%, rgba(36, 146, 255, 0.78), transparent 62%),
+        radial-gradient(48% 48% at 78% 68%, rgba(255, 76, 128, 0.76), transparent 62%),
+        linear-gradient(160deg, #0b101b 0%, #131c2e 100%);
+      background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100%, 100% 100%;
+    }
+
+    /* 背景标定大字，滚动时在玻璃倒角边缘清晰发生弯曲折射 */
+    .backdrop-poster {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 110px 6vw;
+      opacity: 0.24;
+      overflow: hidden;
+    }
+
+    .backdrop-poster span {
+      font-size: clamp(64px, 12vw, 168px);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 0.92;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    /* 顶部悬浮胶囊导航栏 */
+    .top-nav-wrap {
+      position: sticky;
+      top: 16px;
+      z-index: 40;
+      display: flex;
+      justify-content: center;
+      padding: 0 20px;
+    }
+
+    .top-nav {
+      width: min(1040px, 100%);
+      justify-content: space-between;
+      padding: 8px 12px 8px 18px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 650;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(145, 210, 255, 0.45));
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.9), 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--lg-text);
+      font-weight: 500;
+    }
+
+    [data-glass-theme="light"] .status-chip {
+      background: rgba(15, 23, 42, 0.08);
+    }
+
+    /* 主布局 */
+    main {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 28px 20px 150px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.82fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 940px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .hero-head {
+      padding: 4px 4px 0;
+    }
+
+    .hero-head h1 {
+      margin: 0 0 10px;
+      font-size: clamp(30px, 4.3vw, 48px);
+      font-weight: 720;
+      letter-spacing: -0.035em;
+      line-height: 1.08;
+    }
+
+    .hero-head p {
+      margin: 0;
+      max-width: 62ch;
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--lg-text-muted);
+    }
+
+    /* 物理手感交互体验栏（无玻璃套玻璃，独立按钮放在真实背景上） */
+    .physics-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 4px 2px;
+    }
+
+    .physics-label {
+      font-size: 12.5px;
+      color: var(--lg-text-muted);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .cohesive-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* WebGL2 液态融合舞台 */
+    .stage-card {
+      padding: 14px;
+    }
+
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 8px 10px;
+      gap: 12px;
+    }
+
+    .stage-header h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 620;
+      letter-spacing: -0.015em;
+    }
+
+    .stage-hint {
+      font-size: 12px;
+      color: var(--lg-text-muted);
+    }
+
+    .webgl-wrap {
+      position: relative;
+      width: 100%;
+      height: 268px;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
+
+    #liquid-stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stage-overlay-label {
+      position: absolute;
+      left: 52%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      text-align: center;
+      user-select: none;
+    }
+
+    .stage-overlay-label strong {
+      display: block;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .stage-overlay-label span {
+      font-size: 12px;
+      opacity: 0.78;
+    }
+
+    /* DOM 折射组件展区 */
+    .dom-showcase {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 640px) {
+      .dom-showcase {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .widget-title {
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 620;
+    }
+
+    .widget-sub {
+      margin: 0 0 16px;
+      font-size: 12.5px;
+      color: var(--lg-text-muted);
+      line-height: 1.48;
+    }
+
+    .metric-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .metric-num {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    [data-glass-theme="light"] .bar-track {
+      background: rgba(15, 23, 42, 0.1);
+    }
+
+    .bar-fill {
+      width: 68%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.92), rgba(140, 214, 255, 0.92));
+    }
+
+    [data-glass-theme="light"] .bar-fill {
+      background: linear-gradient(90deg, #0ea5e9, #2563eb);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* 卡片内部按钮使用高通透微亮胶囊，遵循“不玻璃套玻璃”原则 */
+    .inner-pill-btn {
+      border: none;
+      border-radius: 9999px;
+      padding: 9px 16px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      color: var(--lg-text);
+      background: rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      cursor: pointer;
+      transition: transform 0.28s var(--lg-spring), background-color 0.2s ease;
+    }
+
+    .inner-pill-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+      transform: translateY(-1px) scale(1.02);
+    }
+
+    .inner-pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    [data-glass-theme="light"] .inner-pill-btn {
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .inner-icon-btn {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 右侧实时光学参数控制台 */
+    .controls-card {
+      position: sticky;
+      top: 86px;
+    }
+
+    .control-group {
+      margin-bottom: 14px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      margin-bottom: 6px;
+      color: var(--lg-text);
+    }
+
+    .control-label output {
+      font-variant-numeric: tabular-nums;
+      color: var(--lg-text-muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    [data-glass-theme="light"] input[type="range"] {
+      background: rgba(15, 23, 42, 0.14);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 16px 0;
+    }
+
+    [data-glass-theme="light"] .divider {
+      background: rgba(15, 23, 42, 0.09);
+    }
+
+    /* 底部悬浮液态 Dock */
+    .dock-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 50;
+    }
+
+    .dock-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 14px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      border: none;
+      transition: transform 0.34s var(--lg-spring);
+    }
+
+    .dock-icon:hover {
+      transform: translateY(-6px) scale(1.12);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.26);
+      margin: 0 2px;
+    }
+
+    [data-glass-theme="light"] .dock-sep {
+      background: rgba(15, 23, 42, 0.16);
+    }
+  </style>
+</head>
+<body>
+  <div class="scene-bg" id="scene-bg" data-bg="aurora" data-glass-backdrop></div>
+
+  <div class="backdrop-poster" aria-hidden="true">
+    <span>LIQUID OPTICS 26</span>
+    <span>REFRACTION · SNELL</span>
+    <span>GLASS SURFACE</span>
+  </div>
+
+  <!-- 顶部悬浮胶囊导航（单 WebGL2 离屏上下文驱动，全浏览器真折射） -->
+  <header class="top-nav-wrap">
+    <nav class="lg-surface lg-regular lg-pill top-nav" data-liquid-glass data-lg-jelly="false">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Liquid Glass Web v2.0</span>
+      </div>
+
+      <div class="lg-segmented" role="group" aria-label="背景场景切换" id="bg-switcher">
+        <button class="lg-segmented-item is-active" data-bg-val="aurora" data-theme="dark" data-mode="0">极光</button>
+        <button class="lg-segmented-item" data-bg-val="sunset" data-theme="dark" data-mode="1">暖阳</button>
+        <button class="lg-segmented-item" data-bg-val="light" data-theme="light" data-mode="2">浅色</button>
+        <button class="lg-segmented-item" data-bg-val="grid" data-theme="dark" data-mode="3">光学网格</button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <div class="col">
+      <section class="hero-head">
+        <h1>不止是毛玻璃，<br />是真实光学折射。</h1>
+        <p>
+          支持全平台真实边缘透镜折射、RGB 色散、暖色焦散与果冻物理拉伸；
+          按住拖动下方按钮与水滴，或切换「光学网格」直观体验边缘弯曲效果。
+        </p>
+      </section>
+
+      <!-- 可拖拽保体积拉伸体验区 + Clear/Tinted 双材质对比 -->
+      <section class="physics-bar">
+        <div>
+          <span class="physics-label">按住拖动按钮体验「保体积 PULL 拉伸 + 果冻回弹 + 按压内散射柔光」</span>
+          <div class="cohesive-row">
+            <div class="lg-btn-group">
+              <button class="lg-surface lg-clear lg-btn" data-liquid-glass data-lg-pull data-lg-refraction="24">播放</button>
+              <button class="lg-surface lg-clear lg-btn" data-liquid-glass data-lg-pull data-lg-refraction="24">收藏</button>
+              <button class="lg-surface lg-clear lg-btn" data-liquid-glass data-lg-pull data-lg-refraction="24">分享</button>
+            </div>
+            <button class="lg-surface lg-tinted lg-btn" data-liquid-glass data-lg-pull data-lg-material="tinted" id="btn-tempo">
+              <span id="tempo-label">Tinted 材质 · 节奏：标准</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 独立 WebGL2 SDF 液态融合舞台（v2.0 黄金角模糊 + 焦散 + 环境反光 + 离屏节能） -->
+      <section class="lg-surface lg-clear lg-card stage-card" data-liquid-glass data-lg-jelly="false" data-lg-bezel="24" data-lg-refraction="20">
+        <div class="stage-header">
+          <h2>实时液滴融合舞台（Smooth-Min SDF + 暖色焦散）</h2>
+          <span class="stage-hint">按住并拖动水滴靠近主胶囊</span>
+        </div>
+        <div class="webgl-wrap">
+          <canvas id="liquid-stage"></canvas>
+          <div class="stage-overlay-label">
+            <strong>Liquid Surface</strong>
+            <span>Spiral Frost · Caustic · Mirror</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 真实 DOM 折射组件示例 -->
+      <section class="dom-showcase">
+        <article class="lg-surface lg-regular lg-card" data-liquid-glass data-lg-jelly="false">
+          <h3 class="widget-title">空间音频与通透卡片</h3>
+          <p class="widget-sub">滚动页面或切换「光学网格」，观察圆角倒角边缘对网格与大字的真实弯曲与彩色环境反光。</p>
+          <div class="metric-row">
+            <span class="metric-num">68%</span>
+            <span class="status-chip">Clear Optics</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <div class="btn-row">
+            <button class="inner-pill-btn inner-icon-btn" aria-label="上一曲">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="inner-pill-btn inner-icon-btn" aria-label="播放">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button class="inner-pill-btn inner-icon-btn" aria-label="下一曲">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+          </div>
+        </article>
+
+        <article class="lg-surface lg-frosted lg-card" data-liquid-glass data-lg-jelly="false" data-lg-refraction="14" data-lg-blur="9">
+          <h3 class="widget-title">高可读护栏卡片（Frosted）</h3>
+          <p class="widget-sub">承载正文与表单时自动降采样大磨砂，兼顾 60fps 性能、自动亮度反色与 WCAG 可读性。</p>
+          <div class="btn-row" style="margin-top: 20px;">
+            <button class="inner-pill-btn" id="btn-copy-params">复制当前参数</button>
+            <button class="inner-pill-btn" id="btn-reset-params">重置默认</button>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <!-- 右侧实时光学参数控制台 -->
+    <aside class="lg-surface lg-regular lg-card controls-card" data-liquid-glass data-lg-jelly="false">
+      <h2 class="widget-title" style="font-size: 17px;">实时光学参数台</h2>
+      <p class="widget-sub">同步调节全页 DOM 折射引擎与液滴舞台。</p>
+
+      <div class="control-group">
+        <label class="control-label" for="r-refraction">
+          <span>折射强度 (Refraction)</span>
+          <output id="o-refraction">20</output>
+        </label>
+        <input id="r-refraction" type="range" min="0" max="38" step="1" value="20" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-bezel">
+          <span>倒角折射带宽度 (Bezel px)</span>
+          <output id="o-bezel">24</output>
+        </label>
+        <input id="r-bezel" type="range" min="8" max="42" step="1" value="24" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-aberration">
+          <span>RGB 边缘色散 (Dispersion)</span>
+          <output id="o-aberration">2.2</output>
+        </label>
+        <input id="r-aberration" type="range" min="0" max="6" step="0.2" value="2.2" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-blur">
+          <span>螺旋磨砂半径 (Spiral Frost)</span>
+          <output id="o-blur">4.5</output>
+        </label>
+        <input id="r-blur" type="range" min="0" max="14" step="0.5" value="4.5" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-saturate">
+          <span>色彩通透饱和度 (Saturate)</span>
+          <output id="o-saturate">1.82</output>
+        </label>
+        <input id="r-saturate" type="range" min="1" max="2.4" step="0.05" value="1.82" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-caustic">
+          <span>焦散与环境反光 (Caustic/Mirror)</span>
+          <output id="o-caustic">0.60</output>
+        </label>
+        <input id="r-caustic" type="range" min="0" max="1.2" step="0.05" value="0.60" />
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="r-blend">
+          <span>液滴粘连融合度 (Smooth-Min)</span>
+          <output id="o-blend">42</output>
+        </label>
+        <input id="r-blend" type="range" min="6" max="80" step="2" value="42" />
+      </div>
+
+      <div class="divider"></div>
+      <div class="btn-row">
+        <button class="inner-pill-btn" id="preset-clear" style="flex:1;">晶莹</button>
+        <button class="inner-pill-btn" id="preset-droplet" style="flex:1;">强透镜</button>
+        <button class="inner-pill-btn" id="preset-soft" style="flex:1;">柔雾</button>
+      </div>
+      <div class="btn-row" style="margin-top: 8px;">
+        <button class="inner-pill-btn" id="preset-likui" style="flex:1;">高透的李逵（0 模糊 · 强色散）</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 底部悬浮液态玻璃 Dock -->
+  <div class="dock-wrap">
+    <div class="lg-surface lg-clear lg-dock" data-liquid-glass data-lg-jelly="false" data-lg-bezel="22" data-lg-refraction="22">
+      <button class="dock-icon" style="background:linear-gradient(135deg,#38bdf8,#2563eb);" title="Finder">F</button>
+      <button class="dock-icon" style="background:linear-gradient(135deg,#34d399,#059669);" title="Messages">M</button>
+      <button class="dock-icon" style="background:linear-gradient(135deg,#fb923c,#ea580c);" title="Photos">P</button>
+      <button class="dock-icon" style="background:linear-gradient(135deg,#f472b6,#db2777);" title="Music">♪</button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button class="dock-icon" style="background:linear-gradient(135deg,#94a3b8,#475569);" title="Settings">⚙</button>
+    </div>
+  </div>
+
+  <script src="../templates/liquid-physics.js"></script>
+  <script src="../templates/liquid-refraction.js"></script>
+  <script src="../templates/liquid-glass-engine.js"></script>
+  <script src="../templates/liquid-glass-webgl.js"></script>
+  <script>
+    // 智能引擎路由：自动选择最优渲染通路并在后台静默休眠，不暴露多余状态 UI
+    const domEngine = createAdaptiveLiquidGlass({
+      engine: 'auto',
+      bezelWidth: 24,
+      refraction: 20,
+      aberration: 2.2,
+      blur: 4.5,
+      saturate: 1.82,
+      caustic: 0.60,
+      mirror: 0.65,
+      cohesion: 14,
+    });
+
+    const stage = createLiquidGlassStage(document.getElementById('liquid-stage'), {
+      bezel: 24,
+      refraction: 20,
+      aberration: 2.2,
+      blur: 3.5,
+      saturate: 1.82,
+      caustic: 0.60,
+      mirror: 0.65,
+      blendK: 42,
+      bgMode: 0,
+    });
+
+    // 切换背景场景与明暗主题，并刷新所有 DOM 折射纹理
+    const sceneBg = document.getElementById('scene-bg');
+    document.querySelectorAll('#bg-switcher .lg-segmented-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#bg-switcher .lg-segmented-item').forEach((b) =>
+          b.classList.remove('is-active')
+        );
+        btn.classList.add('is-active');
+        sceneBg.dataset.bg = btn.dataset.bgVal;
+        document.documentElement.dataset.glassTheme = btn.dataset.theme;
+        if (stage) stage.setParams({ bgMode: Number(btn.dataset.mode) });
+        // 等待背景样式生效后重新光栅化背景纹理与自动亮度反色
+        requestAnimationFrame(() => domEngine.invalidateAll(true));
+      });
+    });
+
+    // 切换全局交互节奏（default / quick）
+    let quickMode = false;
+    const tempoBtn = document.getElementById('btn-tempo');
+    const tempoLabel = document.getElementById('tempo-label');
+    tempoBtn.addEventListener('click', () => {
+      quickMode = !quickMode;
+      LiquidPhysics.setGlassTempo(quickMode ? 'quick' : 'default');
+      tempoLabel.textContent = quickMode ? 'Tinted 材质 · 节奏：极速' : 'Tinted 材质 · 节奏：标准';
+      domEngine.invalidateAll(false);
+    });
+
+    // 光学参数滑块同步
+    const sliders = {
+      refraction: document.getElementById('r-refraction'),
+      bezel: document.getElementById('r-bezel'),
+      aberration: document.getElementById('r-aberration'),
+      blur: document.getElementById('r-blur'),
+      saturate: document.getElementById('r-saturate'),
+      caustic: document.getElementById('r-caustic'),
+      blend: document.getElementById('r-blend'),
+    };
+
+    function syncParams() {
+      const refraction = parseFloat(sliders.refraction.value);
+      const bezel = parseFloat(sliders.bezel.value);
+      const aberration = parseFloat(sliders.aberration.value);
+      const blur = parseFloat(sliders.blur.value);
+      const saturate = parseFloat(sliders.saturate.value);
+      const caustic = parseFloat(sliders.caustic.value);
+      const blendK = parseFloat(sliders.blend.value);
+
+      document.getElementById('o-refraction').textContent = refraction.toFixed(0);
+      document.getElementById('o-bezel').textContent = bezel.toFixed(0);
+      document.getElementById('o-aberration').textContent = aberration.toFixed(1);
+      document.getElementById('o-blur').textContent = blur.toFixed(1);
+      document.getElementById('o-saturate').textContent = saturate.toFixed(2);
+      document.getElementById('o-caustic').textContent = caustic.toFixed(2);
+      document.getElementById('o-blend').textContent = blendK.toFixed(0);
+
+      document.documentElement.style.setProperty('--lg-blur', `${blur}px`);
+      document.documentElement.style.setProperty('--lg-saturate', String(saturate));
+
+      domEngine.updateGlobalOptions({
+        refraction,
+        bezelWidth: bezel,
+        aberration,
+        blur,
+        saturate,
+        caustic,
+        mirror: Math.min(1.1, caustic * 1.08),
+      });
+
+      if (stage) {
+        stage.setParams({
+          refraction,
+          bezel,
+          aberration,
+          blur: blur <= 0 ? 0 : Math.max(0.5, blur * 0.8),
+          saturate,
+          caustic,
+          mirror: Math.min(1.1, caustic * 1.08),
+          blendK,
+        });
+      }
+    }
+
+    Object.values(sliders).forEach((el) => el.addEventListener('input', syncParams));
+
+    function applyPreset(p) {
+      sliders.refraction.value = p.refraction;
+      sliders.bezel.value = p.bezel;
+      sliders.aberration.value = p.aberration;
+      sliders.blur.value = p.blur;
+      sliders.saturate.value = p.saturate;
+      sliders.caustic.value = p.caustic;
+      sliders.blend.value = p.blend;
+      syncParams();
+    }
+
+    document.getElementById('preset-clear').addEventListener('click', () =>
+      applyPreset({ refraction: 20, bezel: 24, aberration: 2.2, blur: 4.5, saturate: 1.85, caustic: 0.6, blend: 42 })
+    );
+    document.getElementById('preset-droplet').addEventListener('click', () =>
+      applyPreset({ refraction: 32, bezel: 30, aberration: 3.6, blur: 2.0, saturate: 2.05, caustic: 0.85, blend: 58 })
+    );
+    document.getElementById('preset-soft').addEventListener('click', () =>
+      applyPreset({ refraction: 12, bezel: 18, aberration: 1.0, blur: 10.5, saturate: 1.55, caustic: 0.25, blend: 26 })
+    );
+    document.getElementById('preset-likui').addEventListener('click', () =>
+      applyPreset({ refraction: 38, bezel: 12, aberration: 6.0, blur: 0.0, saturate: 2.20, caustic: 0.35, blend: 58 })
+    );
+
+    const copyBtn = document.getElementById('btn-copy-params');
+    copyBtn.addEventListener('click', () => {
+      const summary = JSON.stringify({
+        theme: document.documentElement.dataset.glassTheme,
+        refraction: Number(sliders.refraction.value),
+        bezelWidth: Number(sliders.bezel.value),
+        aberration: Number(sliders.aberration.value),
+        blur: Number(sliders.blur.value),
+        saturate: Number(sliders.saturate.value),
+        caustic: Number(sliders.caustic.value),
+        blendK: Number(sliders.blend.value),
+      }, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(summary).catch(() => {});
+      }
+      const orig = copyBtn.textContent;
+      copyBtn.textContent = '已复制参数';
+      setTimeout(() => { copyBtn.textContent = orig; }, 1600);
+    });
+
+    document.getElementById('btn-reset-params').addEventListener('click', () => {
+      applyPreset({ refraction: 20, bezel: 24, aberration: 2.2, blur: 4.5, saturate: 1.82, caustic: 0.60, blend: 42 });
+    });
+  </script>
+</body>
+</html>
