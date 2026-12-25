@@ -1,104 +1,76 @@
 # Liquid Glass Web
 
-> **零外部依赖、框架无关的苹果 Liquid Glass（iOS 26 / macOS Tahoe 风格）网页光学引擎与 AI Agent Skill**
->
-> Zero-dependency, framework-agnostic Apple Liquid Glass web optics engine & AI Agent Skill.
+网页端液态玻璃（Liquid Glass）效果实现与 AI Agent Skill。采用原生 HTML / CSS / JavaScript 编写，无外部运行时依赖，不限定前端框架。
 
-[![License: Proprietary](https://img.shields.io/badge/License-Proprietary%20%2F%20Private-red.svg)](./LICENSE)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen.svg)](#)
-[![Frameworks](https://img.shields.io/badge/Frameworks-HTML%20%7C%20React%20%7C%20Vue%20%7C%20Svelte-blue.svg)](#)
+## 实现方式
 
----
+- **渲染路由（`createAdaptiveLiquidGlass`）**：
+  - Chromium 浏览器：基于圆角矩形 SDF 烘焙凸面法线位移贴图与高光/焦散贴图，通过 SVG `<filter>` 配合 `backdrop-filter` 渲染边缘折射与 RGB 通道色散。
+  - 非 Chromium 浏览器：使用单个离屏 WebGL2 上下文与视口背景缓存绘制折射表面，并回拷至各元素的 2D Canvas。
+  - 不支持上述特性时：回退为标准 CSS `backdrop-filter` 样式。
+- **交互与物理（`liquid-physics.js`）**：提供解析式阻尼弹簧、悬停微动效、按住拖拽拉伸（`data-lg-pull`），以及沿 DOM 父链计算背景亮度以切换明暗文本（`data-glass-tone`）。
+- **独立液滴融合画布（`liquid-glass-webgl.js`）**：基于 WebGL2 片元着色器与 Smooth-Min SDF，支持拖拽液滴与主胶囊的融合演示。
 
-## 核心特性
+## 内置样式与预设
 
-- **零依赖、跨框架**：纯原生 HTML / CSS / JS 实现，不绑定 React、Vue、Tailwind 或 Three.js，任意网页项目均可直接接入。
-- **跨浏览器自适应真折射**：
-  - **Chrome / Edge（Chromium）**：自动走 120Hz 原生 GPU 合成器真折射（滚动 0ms 延迟、背景文字 0px 错位、0 卡顿）。
-  - **Safari / Firefox**：自动无缝切换至**全局单离屏 WebGL2 + 共享视口缓存**渲染引擎（规避 WebGL 上下文数量限制，滚动 O(1) 裁切）。
-  - **受限环境**：平滑回退至高质感纯 CSS 液态玻璃与无障碍对比度护栏。
-- **电影级光学细节**：圆润代理场凸面折射（消除小圆角折痕）、RGB 三通道边缘物理色散、黄金角螺旋磨砂、菲涅尔非均匀迎光高光、底部暖色焦散（Warm Caustic）与环境彩色反光。
-- **苹果级液态物理手感**：解析式阻尼弹簧（永不发散）、X/Y 错频果冻悬停、按住拖动**保体积拉伸（PULL）**与橡皮筋回弹、按压保色相内散射柔光、自动父链背景亮度反色（`data-glass-tone`）。
-- **底层静默节能**：静止时自动停帧休眠，不在界面上暴露多余的 GPU / 调试状态徽章。
-- **内置丰富光学模式**：支持 `Clear`（晶莹）、`Regular`（标准）、`Frosted`（高可读）、`Droplet`（强透镜）、`Tinted`（着色）以及专属定制模式 **「高透的李逵」**（`0.0px` 零模糊高透、`12px` 极窄锐倒角、`38` 强折射、`6.0` 彩虹色散、`2.20` 高饱和）。
-
----
+- 基础档位：`.lg-clear`、`.lg-regular`、`.lg-frosted`、`.lg-droplet`、`.lg-tinted`
+- 自定义预设「高透的李逵」（`.lg-likui` / `data-lg-preset="likui"`）：
+  - `refraction: 38`、`bezelWidth: 12`、`aberration: 6.0`、`blur: 0.0`、`saturate: 2.20`、`caustic: 0.35`、`blendK: 58`
 
 ## 目录结构
 
 ```text
 liquid-glass-web/
-├── SKILL.md                           # AI Agent Skill 主入口（支持直接 clone 安装）
-├── LICENSE                            # 非商业开源许可协议（Non-Commercial）
+├── SKILL.md                           # Agent Skill 定义与使用规范
+├── LICENSE                            # 专有版权声明
 ├── references/
-│   ├── optics-and-tokens.md           # 光学原理、弹簧数学模型与完整参数预设表
-│   └── liquid-dom-integration.md      # React 19 / WebGPU 开源生态参考
+│   ├── optics-and-tokens.md           # 光学公式、弹簧参数与预设数值
+│   └── liquid-dom-integration.md      # 第三方开源库集成参考
 ├── templates/
-│   ├── liquid-glass.css               # 全浏览器液态玻璃 Token 与组件样式
-│   ├── liquid-physics.js              # 解析式弹簧、保体积 PULL 拉伸与自动亮度反色
-│   ├── liquid-refraction.js           # Chromium 原生 GPU 合成器零延迟真折射引擎
-│   ├── liquid-glass-engine.js         # 全浏览器单 WebGL2 共享缓存引擎 + 智能路由
-│   └── liquid-glass-webgl.js          # 独立 WebGL2 Smooth-Min 水滴拉丝融合舞台
+│   ├── liquid-glass.css               # 样式变量与基础组件类
+│   ├── liquid-physics.js              # 弹簧物理与背景亮度检测
+│   ├── liquid-refraction.js           # SVG backdrop-filter 折射实现
+│   ├── liquid-glass-engine.js         # 单 WebGL2 引擎与自适应入口
+│   └── liquid-glass-webgl.js          # 独立 WebGL2 液滴融合画布
 ├── examples/
-│   └── preview.html                   # 源码版交互式预览与实时调参台
+│   └── preview.html                   # 交互预览与参数调节页
 └── dist/
-    └── liquid-glass-demo.html         # 单文件离线演示包（下载双击即可预览）
+    └── liquid-glass-demo.html         # 全部样式与脚本内联后的单文件预览页
 ```
 
----
+## 使用方法
 
-## 快速开始
+### 作为 Agent Skill 使用
 
-### 方式一：安装为 AI Agent Skill
+将仓库目录放入对应工具的技能目录：
 
-本项目根目录即标准 Skill 结构，直接克隆到对应技能目录即可生效：
+- Antigravity 全局：`~/.gemini/config/skills/liquid-glass-web`
+- 通用全局：`~/.agents/skills/liquid-glass-web`
+- 项目级：`<project>/.agents/skills/liquid-glass-web`
 
-```bash
-# Antigravity 全局安装（所有项目生效）
-git clone https://github.com/CoderSSJ/liquid-glass-web.git ~/.gemini/config/skills/liquid-glass-web
-
-# Codex / 通用 Agent 工具全局安装
-git clone https://github.com/CoderSSJ/liquid-glass-web.git ~/.agents/skills/liquid-glass-web
-
-# 或仅安装到当前前端仓库供团队共享
-git clone https://github.com/CoderSSJ/liquid-glass-web.git .agents/skills/liquid-glass-web
-```
-
-安装后在新对话中直接说：
-- 「用液态玻璃风格帮我做这个网页 / 导航栏 / 卡片」
-- 「把这个区域做成**高透的李逵**」
-
-### 方式二：手动接入任意前端项目（3 步零依赖）
-
-拷贝 `templates/` 目录下的 CSS 与 JS 文件，在页面中引入：
+### 在网页中直接引入
 
 ```html
 <link rel="stylesheet" href="./templates/liquid-glass.css" />
 
-<!-- 标准透明液态玻璃卡片 -->
-<div class="lg-surface lg-regular lg-card" data-liquid-glass>
-  你的页面内容
-</div>
+<div class="lg-surface lg-regular lg-card" data-liquid-glass>内容</div>
 
-<!-- 支持按住拖拽拉伸的「高透的李逵」按钮 -->
 <button class="lg-surface lg-likui lg-btn" data-liquid-glass data-lg-preset="likui" data-lg-pull>
-  高透的李逵
+  按钮
 </button>
 
 <script src="./templates/liquid-physics.js"></script>
 <script src="./templates/liquid-refraction.js"></script>
 <script src="./templates/liquid-glass-engine.js"></script>
 <script>
-  const engine = createAdaptiveLiquidGlass({ engine: 'auto' });
+  createAdaptiveLiquidGlass({ engine: 'auto' });
 </script>
 ```
 
-### 方式三：离线体验交互演示
+### 本地预览
 
-直接下载仓库中的 [`dist/liquid-glass-demo.html`](./dist/liquid-glass-demo.html)（或前往 [Releases](https://github.com/CoderSSJ/liquid-glass-web/releases) 下载打包好的压缩包），**双击文件即可在浏览器离线预览**，支持切换极光 / 暖阳 / 浅色 / 光学网格背景、拖动水滴融合及实时调节全部光学参数。
+直接用浏览器打开 `dist/liquid-glass-demo.html`，或通过本地静态服务访问 `examples/preview.html`。
 
----
+## 版权
 
-## 版权声明（闭源专有）
-
-本项目目前为**私有闭源项目**，版权归 **杭州栖界科技有限公司 / 孙士杰（`static_ssj@outlook.com`）** 所有，保留一切权利。详见 [LICENSE](./LICENSE)，未经书面授权禁止公开传播或提供给第三方使用。
+私有闭源项目，版权归杭州栖界科技有限公司 / 孙士杰（`static_ssj@outlook.com`）所有，保留一切权利。详见 [LICENSE](./LICENSE)。
