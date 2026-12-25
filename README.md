@@ -2,6 +2,8 @@
 
 网页端液态玻璃（Liquid Glass）效果实现与 AI Agent Skill。采用原生 HTML / CSS / JavaScript 编写，无外部运行时依赖，不限定前端框架。
 
+- **在线效果预览**：https://coderssj.github.io/liquid-glass-web/
+
 ## 实现方式
 
 - **渲染路由（`createAdaptiveLiquidGlass`）**：
@@ -34,8 +36,10 @@ liquid-glass-web/
 │   └── liquid-glass-webgl.js          # 独立 WebGL2 液滴融合画布
 ├── examples/
 │   └── preview.html                   # 交互预览与参数调节页
-└── dist/
-    └── liquid-glass-demo.html         # 全部样式与脚本内联后的单文件预览页
+├── dist/
+│   └── liquid-glass-demo.html         # 全部样式与脚本内联后的单文件预览页
+└── docs/
+    └── index.html                     # GitHub Pages 在线演示入口
 ```
 
 ## 使用方法
@@ -67,9 +71,10 @@ liquid-glass-web/
 </script>
 ```
 
-### 本地预览
+### 在线与本地预览
 
-直接用浏览器打开 `dist/liquid-glass-demo.html`，或通过本地静态服务访问 `examples/preview.html`。
+- 在线预览：https://coderssj.github.io/liquid-glass-web/
+- 本地预览：直接用浏览器打开 `dist/liquid-glass-demo.html`，或通过本地静态服务访问 `examples/preview.html`。
 
 ## 开源许可
 
