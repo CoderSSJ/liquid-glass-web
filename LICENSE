@@ -1,55 +1,27 @@
-# Non-Commercial Open Source License (非商业开源许可协议)
+# Proprietary License (闭源专有版权声明)
 
 Copyright (c) 2026 杭州栖界科技有限公司 (Hangzhou Qijie Technology Co., Ltd.) / 孙士杰 (static_ssj@outlook.com).
 All rights reserved.
 
 ---
 
-## English Terms
+## English Notice
 
-Permission is hereby granted, free of charge, to any individual or organization
-obtaining a copy of this software, agent skill, templates, styles, shaders, and
-associated documentation files (the "Software"), to use, copy, modify, merge,
-publish, and distribute copies of the Software **strictly for non-commercial
-purposes**, subject to the following conditions:
+This software, agent skill, templates, styles, shaders, and associated
+documentation files (the "Software") are **proprietary and confidential**.
 
-1. **Non-Commercial Use Only**
-   You may use the Software for personal learning, academic research, technical
-   evaluation, open-source non-profit projects, and personal non-commercial
-   demonstrations.
-   You may **NOT** use the Software, in whole or in part, for any commercial
-   purpose, including but not limited to:
-   - Integrating the Software into commercial products, paid websites, SaaS
-     platforms, commercial client deliverables, or enterprise internal systems
-     that generate direct or indirect revenue;
-   - Selling, sublicensing, renting, or offering paid services or templates
-     based on the Software.
+Without prior explicit written permission from the copyright holder:
+- You may **NOT** copy, distribute, publish, sublicense, sell, or share the
+  Software in whole or in part with any third party;
+- You may **NOT** use the Software outside authorized internal use by the
+  copyright holder and authorized team members.
 
-2. **Attribution & License Retention**
-   The above copyright notice and this license notice must be included in all
-   copies or substantial portions of the Software, and derivative works shared
-   publicly must remain under the same non-commercial restriction.
-
-3. **Commercial Licensing**
-   For commercial use, enterprise deployment, or customized licensing, please
-   contact the copyright holder at: `static_ssj@outlook.com`.
-
-4. **No Warranty**
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
-   LIABILITY ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE
-   OR OTHER DEALINGS IN THE SOFTWARE.
+For licensing or authorization inquiries, contact: `static_ssj@outlook.com`.
 
 ---
 
-## 中文条款摘要（参考）
+## 中文声明
 
-本软件（包括 Agent Skill 规范、样式表、物理与光学渲染脚本、着色器及示例文档）仅限**非商业用途**免费使用、复制、修改与分享：
+本软件（包括 Agent Skill 规范、样式表、物理与光学渲染脚本、着色器及示例文档）为**闭源专有软件**，版权归 **杭州栖界科技有限公司 / 孙士杰** 所有，保留一切权利。
 
-1. **允许范围**：个人学习、学术研究、技术评估、非营利开源项目及个人非商业展示。
-2. **禁止范围**：未经版权方书面授权，不得将本软件（或其衍生作品）用于任何直接或间接的商业用途，包括但不限于商业产品、收费网站/SaaS、外包客户商业交付、收费模板或商业化转售。
-3. **署名与延续**：任何复制、修改或公开分发版本均须保留原有版权声明及本许可协议，且公开衍生作品须继续遵守相同的非商业限制。
-4. **商业授权**：如需用于商业项目或企业级使用，请联系 `static_ssj@outlook.com` 获取商业授权。
-5. **免责声明**：本软件按“现状”提供，不附带任何明示或暗示的担保；作者及版权方不对因使用本软件产生的任何直接或间接损失承担责任。
+未经版权方事先书面授权，任何个人或组织不得复制、公开传播、分发、再许可、出售或向第三方提供本软件的全部或部分内容。如需授权，请联系 `static_ssj@outlook.com`。

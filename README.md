@@ -4,7 +4,7 @@
 >
 > Zero-dependency, framework-agnostic Apple Liquid Glass web optics engine & AI Agent Skill.
 
-[![License: Non-Commercial](https://img.shields.io/badge/License-Non--Commercial-orange.svg)](./LICENSE)
+[![License: Proprietary](https://img.shields.io/badge/License-Proprietary%20%2F%20Private-red.svg)](./LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen.svg)](#)
 [![Frameworks](https://img.shields.io/badge/Frameworks-HTML%20%7C%20React%20%7C%20Vue%20%7C%20Svelte-blue.svg)](#)
 
@@ -99,9 +99,6 @@ git clone https://github.com/CoderSSJ/liquid-glass-web.git .agents/skills/liquid
 
 ---
 
-## 开源许可（非商业）
+## 版权声明（闭源专有）
 
-本项目采用 **[非商业开源许可协议 (Non-Commercial Open Source License)](./LICENSE)** 发布：
-- 允许免费用于**个人学习、学术研究、技术评估与非营利开源项目**（需保留原始版权及许可声明）；
-- **禁止未经书面授权用于任何商业用途**（含商业产品、付费网站/SaaS、外包商业交付及转售）。
-- 如需商业授权，请联系：`static_ssj@outlook.com`（杭州栖界科技有限公司 / 孙士杰）。
+本项目目前为**私有闭源项目**，版权归 **杭州栖界科技有限公司 / 孙士杰（`static_ssj@outlook.com`）** 所有，保留一切权利。详见 [LICENSE](./LICENSE)，未经书面授权禁止公开传播或提供给第三方使用。
